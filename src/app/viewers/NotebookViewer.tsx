@@ -4,6 +4,7 @@ import type { Settings } from '../../shared/settings';
 import { companionHealth, executeKernelCode, startKernel, stopKernel, type KernelOutput } from '../lib/companion';
 import { highlightCodeBlocks } from '../lib/highlight';
 import { renderMarkdown } from '../lib/markdown';
+import { renderMathElements } from '../lib/math';
 import type { OpenTab } from '../types';
 
 interface Props {
@@ -136,6 +137,7 @@ function Outputs({ outputs }: { outputs?: KernelOutput[] }) {
 
 function MarkdownCell({ source, settings }: { source: string; settings: Settings }) {
   const [html, setHtml] = useState('');
+  const markdownRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let cancelled = false;
     renderMarkdown(source, { breaks: settings.markdownBreaks, allowRawHtml: settings.markdownRawHtml })
@@ -143,8 +145,12 @@ function MarkdownCell({ source, settings }: { source: string; settings: Settings
       .catch(() => { if (!cancelled) setHtml(''); });
     return () => { cancelled = true; };
   }, [source, settings.markdownBreaks, settings.markdownRawHtml]);
+  useEffect(() => {
+    if (html) void renderMathElements(markdownRef.current);
+  }, [html]);
   return (
     <div
+      ref={markdownRef}
       className="markdown-body notebook-markdown"
       onClick={(event) => {
         const anchor = (event.target as Element | null)?.closest('a');

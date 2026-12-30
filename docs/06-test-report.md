@@ -1,4 +1,4 @@
-# Folio Desk 测试报告（v0.1.0 基线 + v0.2.0 增补 + v0.2.1 hotfix + v0.2.2 Notebook polish）
+# Folio Desk 测试报告（v0.1.0 基线 + v0.2.0 增补 + v0.2.1 hotfix + v0.2.2 Notebook polish + v0.2.3 math）
 
 > 测试日期：2026-12-30（Asia/Shanghai）  
 > 被测构建：`dist/`（Vite 7.3.8 生产构建）  
@@ -10,6 +10,8 @@
 > **v0.2.1 更新（2026-12-30 晚第二版）**：修复中文 Windows 上 Companion 的 UTF-8 管道错误（`stream did not contain valid UTF-8`）。当前发布包为 `release/folio-desk-0.2.1.zip`；当前状态请看 §7 与 [08-v0.2.1-hotfix.md](08-v0.2.1-hotfix.md)。§6 的 0.2.0 记录保留为历史基线（其中 E2E 的 ASCII 输出没有覆盖中文编码，是遗漏点）。
 
 > **v0.2.2 更新（2026-12-30）**：Notebook 运行代码时不再出现/消失顶部提示条造成布局抖动，左侧 gutter 默认显示每单元耗时。扩展版本 0.2.2，Companion 仍为 0.2.1。当前最终状态见 §8 与 [09-v0.2.2-notebook-timing.md](09-v0.2.2-notebook-timing.md)；发布包改为 `release/folio-desk-0.2.2.zip`。
+
+> **v0.2.3 更新（2026-12-30）**：Markdown/Notebook Markdown 单元支持 LaTeX 数学公式（`$...$`、`$$...$$`、`\(...\)`、`\[...\]`），Rust 引擎启用 pulldown-cmark math，浏览器按需加载 KaTeX 0.19.5。当前最终状态见 §9 与 [10-v0.2.3-math.md](10-v0.2.3-math.md)；发布包为 `release/folio-desk-0.2.3.zip`。
 
 ## 1. 自动测试结果
 
@@ -235,3 +237,31 @@ CUA 在本会话报告的 `systemInput=false`，不允许跨窗口合成系统�
 
 - 扩展版本 0.2.2；Companion 0.2.1（exe 未变，无需重启）；旧 0.2.1 zip 删除，新发布包 `release/folio-desk-0.2.2.zip`（5.41 MB），SHA-256 `2ee7f3da7c91679dfb4d5d48c595f9b94eb5eb7ceee5d001e312e971eea144f0`。
 - 升级与限制见 [09-v0.2.2-notebook-timing.md](09-v0.2.2-notebook-timing.md)；本轮未增加历史耗时统计、性能剖析或取消运行按钮。
+
+## 9. v0.2.3 Markdown LaTeX 公式（2026-12-30 第四版）
+
+### 9.1 自动化结果
+
+| 检查 | 结果 |
+|---|---|
+| `npm run build:wasm` | Rust **8 passed**（新增 `renders_math_placeholders_and_skips_code`）；重新生成 md-engine WASM/JS |
+| Vitest | **39 passed / 5 files**（新增 `tests/unit/tex.test.ts` 5 tests） |
+| Playwright E2E | **8 passed**（约 55.3s，Edge 159；仍用 17322 测试 Companion，用户 17321 实例未触碰） |
+
+### 9.2 数学断言明细
+
+- `folio.spec.ts` 打开 `markdown-lab.md` 后：
+  - `.markdown-body .math.math-inline.math-rendered` = 3（`$E = mc^2$`、`$\alpha+\beta=\gamma$`、`\(a^2+b^2=c^2\)`）
+  - `.markdown-body .math.math-display.math-rendered` = 2（`$$...$$` 与 `\[...\]`）
+  - `.markdown-body .katex-display` = 2；`.katex-error` = 0
+  - `code` 中的 `$x$` 与 `\(x\)` 保持 code，未被数学渲染替换
+  - `.katex-display` 的 computed `display` 为 `block`，说明动态导入的 KaTeX CSS 生效（如果只有 JS 没有样式，断言会失败）
+  - 随后原有 Markdown 代码高亮/图片/脚本清洗等断言仍通过
+- `notebook.spec.ts`：演示 Notebook 第一个 Markdown 单元中 1 个 inline + 1 个 display 公式变为 `.math-rendered`，`.katex-display`=1，无 `.katex-error`；之后离线阅读、Unicode/emoji 内核回归、耗时/无抖动/自动启动等全部继续通过。
+- 构建产物（dist）：`katex-*.js` 262,242 字节、`katex-*.css` 29,900 字节、字体 woff2/woff/ttf 共约 1.07 MB，全部本地资源；`src/app/lib/math.ts` 在无 `.math` 占位符时提前 return，所以普通 Markdown 不加载这些资源（Markdown 打开首个含公式的文件时按需加载）。
+- 安全：KaTeX `trust:false`、`throwOnError:false`；Rust 生成的 `.math` span 经 ammonia 清洗；`allow_raw_html` 默认关闭的既有断言通过。
+
+### 9.3 版本/发布
+
+- 扩展版本 0.2.3（package/lock/manifest）；Companion 与 exe 未变，仍 0.2.1；旧 0.2.2 zip 删除；新发布包 `release/folio-desk-0.2.3.zip`（6.33 MB），SHA-256 `08d40b587ec0a920a39ffc3ac0caed59168b8150551badc5ba2d6287157cdc81`。
+- 其他限制、升级步骤与安全检查见 [10-v0.2.3-math.md](10-v0.2.3-math.md)。

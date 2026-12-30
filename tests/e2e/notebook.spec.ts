@@ -50,6 +50,10 @@ test('Notebook: offline reading, automatic IPython kernel start via Rust compani
     await openViaExplorer(page, ['notebooks'], '演示.ipynb');
     await expect(page.locator('.notebook-viewer')).toBeVisible({ timeout: 20_000 });
     await expect(page.locator('.notebook-markdown h1')).toHaveText('Jupyter Notebook 示例');
+    await expect(page.locator('.notebook-markdown .math.math-inline.math-rendered')).toHaveCount(1);
+    await expect(page.locator('.notebook-markdown .math.math-display.math-rendered')).toHaveCount(1);
+    await expect(page.locator('.notebook-markdown .katex-display')).toHaveCount(1);
+    await expect(page.locator('.notebook-markdown .katex-error')).toHaveCount(0);
     await expect(page.locator('.notebook-stream').first()).toContainText('Hello from the saved notebook output!');
     await expect(page.locator('.notebook-plain-output').first()).toHaveText('42');
     // Companion is not running yet: reading still works and a helpful banner appears.

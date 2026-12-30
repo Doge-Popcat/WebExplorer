@@ -20,6 +20,7 @@ Folio Desk 是本地运行的浏览器扩展。它不加载远程 CDN 脚本；�
 | `jszip` | 3.10.2 | MIT（或 GPL-3.0-or-later，本项目按 MIT 使用） | ZIP/OOXML 与发布包 |
 | `highlight.js` | 11.13.0 | BSD-3-Clause | Markdown 代码块按需高亮 |
 | `pdfjs-dist`（PDF.js） | 6.5.438 | Apache-2.0 | 本地 PDF 阅读/渲染；worker 与 CMap、标准字体、wasm 资源随扩展打包（`public/pdf/` 保留原 LICENSE） |
+| `katex` | 0.19.5 | MIT | Markdown / Notebook 公式排版；JS、CSS 与字体本地打包，仅在含数学占位符时按需加载 |
 | `serde` / `serde_json`（Rust Companion） | 1.0.230 / 1.0.157 | MIT / Apache-2.0 | Companion 读取 `config.json`、HTTP JSON 编解码（Cargo.lock 锁定传递依赖） |
 | Playwright / `@playwright/test` | 1.66.1 | Apache-2.0 | 自动化 E2E 测试（不随扩展发布到用户浏览器权限中） |
 | Vitest | 4.1.12 | MIT | 单元测试（开发依赖） |

@@ -15,6 +15,7 @@ fn parser_options() -> Options {
     options.insert(Options::ENABLE_STRIKETHROUGH);
     options.insert(Options::ENABLE_TASKLISTS);
     options.insert(Options::ENABLE_SMART_PUNCTUATION);
+    options.insert(Options::ENABLE_MATH);
     options
 }
 
@@ -25,6 +26,9 @@ fn sanitize(dirty: &str) -> String {
         // Fenced code blocks carry `language-*` classes. Class names are inert
         // CSS hooks; allowing them lets highlight.js color code on demand.
         .add_tag_attributes("code", &["class"])
+        // pulldown-cmark wraps math in <span class="math math-inline|display">;
+        // the browser-side KaTeX pass reads these text-only placeholders.
+        .add_tag_attributes("span", &["class"])
         .link_rel(Some("noopener noreferrer"))
         .clean(dirty)
         .to_string()
@@ -114,5 +118,15 @@ mod tests {
         assert!(!html.contains("<br"));
         let broken = render_markdown("line one\nline two", true, false);
         assert!(broken.contains("<br"));
+    }
+
+    #[test]
+    fn renders_math_placeholders_and_skips_code() {
+        let source = "Inline $a^2 + b^2 = c^2$ and `$not math$`.\n\n$$\n\\frac{a}{b}\n$$";
+        let html = render_markdown(source, true, false);
+        assert!(html.contains(r#"<span class="math math-inline">a^2 + b^2 = c^2</span>"#));
+        assert!(html.contains(r#"<span class="math math-display">"#));
+        assert!(html.contains(r#"<code>$not math$</code>"#));
+        assert!(html.contains("\\frac{a}{b}"));
     }
 }

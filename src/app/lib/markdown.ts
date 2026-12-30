@@ -1,4 +1,5 @@
 import init, { render_markdown } from '../../generated/md-engine/folio_md_engine';
+import { normalizeTexDelimiters } from './tex';
 
 let engineReady: Promise<unknown> | null = null;
 
@@ -9,5 +10,5 @@ export async function renderMarkdown(
 ): Promise<string> {
   if (!engineReady) engineReady = init();
   await engineReady;
-  return render_markdown(source, options.breaks, options.allowRawHtml);
+  return render_markdown(normalizeTexDelimiters(source), options.breaks, options.allowRawHtml);
 }

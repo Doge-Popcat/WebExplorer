@@ -8,6 +8,20 @@ Markdown 由 **Rust / WebAssembly** 引擎（`pulldown-cmark` + `ammonia`）渲�
 
 > 一段引用：好的工具应该安静、快速，并且把数据留在用户手中。
 
+## 数学公式
+
+行内公式：$E = mc^2$、$\alpha + \beta = \gamma$，也可以写成 \(a^2 + b^2 = c^2\)。
+
+$$
+\int_0^1 x^2 \, dx = \frac{1}{3}
+$$
+
+\[
+\sum_{i=1}^{n} i = \frac{n(n+1)}{2}
+\]
+
+代码里的 `$x$` 和 `\(x\)` 不会被渲染。
+
 ## 任务列表
 
 - [x] 递归读取工作区目录

@@ -156,3 +156,25 @@ release/folio-desk-0.2.0.zip (+ .sha256)
 
 ### 文档
 - 新增 `docs/09-v0.2.2-notebook-timing.md`；更新 README、06、01、04 与 companion README 索引；`docs/08` 标为历史版本。
+
+## 2026-12-30 v0.2.3（Markdown LaTeX 公式）
+
+### 用户反馈
+- Markdown 中 LaTeX 公式没有正确渲染。
+
+### 实施
+- Rust md-engine：启用 `pulldown-cmark` `Options::ENABLE_MATH`；ammonia 允许 `span` 的 `class`（保留 `math math-inline/display` 占位符）；新增第 8 个 Rust 单测验证数学占位与代码隔离；重新生成 `src/generated/md-engine/`。
+- `src/app/lib/tex.ts`：纯 TS 扫描器把 `\(...\)` → `$...$`、`\[...\]` → `$$...$$`，跳过 fenced/行内代码、转义反斜杠、未闭合与空公式；`markdown.ts` 在 WASM 调用前应用；新增 5 个 Vitest 单测。
+- 新增 `katex@0.19.5`（官方 npm，MIT）。新增 `src/app/lib/math.ts`：存在 `.math` 占位符时才动态 import KaTeX JS + CSS（字体/CSS 本地打包）；`renderToString({displayMode, trust:false, throwOnError:false, strict:'ignore', output:'htmlAndMathml'})` 原地替换，加 `math-rendered`；失败保留源码。
+- 集成：`MarkdownViewer` 在 highlight 后调用 `renderMathElements`；`NotebookViewer.MarkdownCell` 用 ref + `[html]` effect 调用同一函数；新增 CSS（display block、横向滚动、行内字号、notebook 调整）。
+- 示例：`markdown-lab.md` 增加行内/块级/反斜杠定界符公式和代码内 `$x$`/`\(x\)`；demo Notebook 第一 Markdown 单元增加 `$E=mc^2$` 与积分 display 公式。
+- 扩展版本 0.2.3（package/lock/manifest）；Companion 不变（0.2.1）。发布包改为 `release/folio-desk-0.2.3.zip`（旧 0.2.2 删除）。
+
+### 验证
+- `npm run build:wasm`：Rust 8 passed；WASM 重新生成。
+- Vitest：39 passed / 5 files。
+- E2E：8 passed（约 55.3s，使用 17322 测试 Companion 避免影响默认 17321）。Markdown 断言 3 inline + 2 display KaTeX 渲染、0 katex-error、`.katex-display` computed display block、code 内 `$x$`/`\(x\)` 不渲染；Notebook math 断言 1 inline + 1 display 通过；计时/抖动/Unicode/PDF/Explorer/Office 回归全部通过。
+- 构建产物新增 lazy `katex-*.js`（约 262 KB）、`katex-*.css`（约 30 KB）与约 1.07 MB 字体；无公式时 math.ts 提前返回不加载。
+
+### 文档
+- 新增 `docs/10-v0.2.3-math.md`；更新 README、06、01、04、THIRD-PARTY、09、companion README 索引。

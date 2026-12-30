@@ -40,6 +40,7 @@
 
 - `pdfjs-dist 6.5.438` 通过官方 npm 正常安装（只新增该依赖，3 个 package）；PDF.js 的 CMap/字体/wasm 从官方 npm 包复制到 `public/pdf/`，未用第三方替代库。
 - Companion 使用 crates.io 的 `serde 1.0.230`、`serde_json 1.0.157` 等 11 个 crate，用工程内 Rust 1.101 工具链构建（`CARGO_TARGET_DIR=.cargo-target/companion`），Release exe 约 368 KB。无替换原方案，仍为安全 Rust。
+- v0.2.3 通过官方 npm 安装 `katex 0.19.5`（MIT）；Rust md-engine 无新 crate，只启用已有 `pulldown-cmark` 的 `ENABLE_MATH`。重新 `npm run build:wasm` 后生成新的 WASM/JS，并生成 lazy `katex-*.js`/CSS/字体（全部本地打包）。
 
 ## 库的选择说明
 

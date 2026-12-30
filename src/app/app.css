@@ -1022,3 +1022,12 @@ code {
 
 @keyframes kernelPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
 .kernel-starting .kernel-dot, .kernel-busy .kernel-dot { animation: kernelPulse 1.2s ease-in-out infinite; }
+
+/* Markdown math: Rust emits sanitized placeholders, KaTeX (loaded only when
+   math is present) replaces their contents with HTML + MathML. */
+.markdown-body .math { white-space: normal; }
+.markdown-body .math-inline .katex { font-size: 1.06em; }
+.markdown-body .math-display { display: block; width: 100%; margin: 0.95em 0; overflow-x: auto; overflow-y: hidden; text-align: center; }
+.markdown-body .math-display .katex-display { margin: 0.3em 0; }
+.markdown-body p:has(> .math-display:only-child) { margin: 0; }
+.notebook-markdown .math-display { margin: 0.8em 0; font-size: 0.95em; }

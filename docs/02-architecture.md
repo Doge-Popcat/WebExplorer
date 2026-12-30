@@ -272,3 +272,11 @@ type OpenTab = {
 - 版本 0.2.0 贯通 package.json、package-lock.json、manifest.json、companion Cargo；扩展 ID 不变。
 - `onInstalled(reason='update')` 尝试 `chrome.tabs.reload()` 旧 app 标签；若不存在则走 autoOpen。顶部/状态栏显示运行中扩展的 manifest 版本，用户能看到旧版/新版。
 - 发布 zip 由 `scripts/package.mjs` 生成，含 `folio-desk/` 扩展、`companion/` 运行时、README；旧 0.1.0 包删除。
+
+## 14. v0.2.3 架构增补：Markdown 数学公式
+
+- **Rust 解析阶段**：`wasm/md-engine` 启用 `pulldown-cmark::Options::ENABLE_MATH`，`$...$`/`$$...$$` 会生成 `Event::InlineMath`/`DisplayMath`，默认 HTML writer 输出 `<span class="math math-inline|display">escaped LaTeX</span>`。`ammonia::Builder` 新增允许 `span` 的 `class` 属性；公式文本是文本节点，不参与 HTML/强调解析。行内代码与 fenced code 由 pulldown-cmark 自身优先识别，不会成为数学事件。
+- **反斜杠定界符预处理**：`src/app/lib/tex.ts` 的 `normalizeTexDelimiters` 在调用 WASM 前扫描源字符串，转 `\(...\)`→`$...$`、`\[...\]`→`$$...$$`；跳过 ```/~~~ fenced code、行内反引号 span、转义反斜杠、未匹配/空内容。无 `\(`/`\[` 时 O(1) 原样返回。`src/app/lib/markdown.ts` 统一调用因此 MarkdownViewer 与 Notebook MarkdownCell 同路径生效。
+- **客户端 KaTeX**：`src/app/lib/math.ts` 的 `renderMathElements(root)` 只看 `.math.math-inline|display` 占位符；没有则不 import。首次需要时 `Promise.all([import('katex'), import('katex/dist/katex.min.css')])`，由 Vite 生成 lazy `katex-*.js`、`katex-*.css` 与本地字体（约 1.07MB，无 CDN）。`katex.renderToString(...,{displayMode,trust:false,throwOnError:false,strict:'ignore',output:'htmlAndMathml'})` 替换 placeholder innerHTML，加 `math-rendered`。`trust:false` 阻止 `\href` 等；`throwOnError:false` 保留可读错误；加载失败保留源码文本。
+- **集成/样式**：`MarkdownViewer` 在 DOM 插入与 highlight.js 之后 `await renderMathElements`；`NotebookViewer.MarkdownCell` 以 ref + `[html]` effect 调用同一函数，Notebook 其他状态变化不会重写已渲染公式。`app.css` 设置 display 公式块级居中、横向滚动、行内字号；`.katex-display` 的计算 `display:block` 已由 E2E 验证 CSS 动态加载成功。
+- **依赖/示例**：`katex@0.19.5`（MIT）加入 package；`markdown-lab.md` 与 demo Notebook 首个 Markdown 单元增加公式示例；已有 OPFS 示例不强制覆盖。Rust 测试 8 个、Vitest 39 个、E2E 8 个均通过（详见 `10-v0.2.3-math.md`）。

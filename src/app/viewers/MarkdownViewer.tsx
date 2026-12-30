@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Settings } from '../../shared/settings';
 import { highlightCodeBlocks } from '../lib/highlight';
 import { renderMarkdown } from '../lib/markdown';
+import { renderMathElements } from '../lib/math';
 import { parseHref } from '../lib/path';
 import type { OpenTab } from '../types';
 import { getFileAt } from '../workspace/fs';
@@ -102,6 +103,8 @@ export default function MarkdownViewer({ tab, workspaceHandle, settings, onOpenL
           await highlightCodeBlocks(containerRef.current);
           if (cancelled) return;
         }
+        await renderMathElements(containerRef.current);
+        if (cancelled) return;
         containerRef.current.classList.add('markdown-ready');
       } catch (reason) {
         if (!cancelled) {

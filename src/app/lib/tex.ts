@@ -1,7 +1,13 @@
 /**
- * pulldown-cmark understands `$...$` / `$$...$$` math when ENABLE_MATH is on,
- * but not the LaTeX-style `\(...\)` / `\[...\]` delimiters. Convert those two
- * forms to dollar delimiters without touching fenced code or inline code.
+ * Math delimiter normalization for the pulldown-cmark engine.
+ *
+ * - pulldown-cmark accepts `$...$` / `$$...$$` with ENABLE_MATH, but not the
+ *   LaTeX-style `\(...\)` / `\[...\]` forms; convert those to dollar delimiters.
+ * - pulldown-cmark rejects opening `$` followed by whitespace and closing `$`
+ *   preceded by whitespace (`$\alpha $` is a common export and would show raw
+ *   TeX). Trim only the inner padding of paired dollar math when the remaining
+ *   content looks like math, so ordinary currency text is not rewritten.
+ * - Fenced code and inline code spans are copied untouched in both passes.
  */
 
 function lineEnd(source: string, from: number): number {
@@ -55,25 +61,27 @@ function fenceEnd(source: string, start: FenceStart): number | null {
   return null;
 }
 
-export function normalizeTexDelimiters(source: string): string {
-  if (!source.includes('\\(') && !source.includes('\\[')) return source;
+/** Apply `transform` only to text outside fenced blocks and inline code spans. */
+function transformOutsideCode(source: string, transform: (plain: string) => string): string {
   let output = '';
+  let plainStart = 0;
   let index = 0;
   let atLineStart = true;
   while (index < source.length) {
     if (atLineStart) {
       const fence = fenceStart(source, index);
       if (fence) {
+        output += transform(source.slice(plainStart, index));
         const stop = fenceEnd(source, fence) ?? source.length;
         output += source.slice(index, stop);
         index = stop;
+        plainStart = index;
         atLineStart = index === source.length || source[index - 1] === '\n';
         continue;
       }
     }
     const char = source[index];
     if (char === '\n') {
-      output += char;
       index += 1;
       atLineStart = true;
       continue;
@@ -94,36 +102,131 @@ export function normalizeTexDelimiters(source: string): string {
         search = found + run.length;
       }
       if (closing !== -1) {
+        output += transform(source.slice(plainStart, index));
         const stop = closing + run.length;
         output += source.slice(index, stop);
         index = stop;
+        plainStart = index;
         atLineStart = source[index - 1] === '\n';
         continue;
       }
-      output += run;
+      // An unmatched backtick run is literal text; keep scanning after it.
       index = runEnd;
       atLineStart = false;
       continue;
     }
+    index += 1;
+    atLineStart = false;
+  }
+  output += transform(source.slice(plainStart));
+  return output;
+}
+
+function convertBackslashDelimiters(plain: string): string {
+  let output = '';
+  let index = 0;
+  while (index < plain.length) {
+    const char = plain[index];
     if (
       char === '\\'
-      && source[index - 1] !== '\\'
-      && (source[index + 1] === '(' || source[index + 1] === '[')
+      && plain[index - 1] !== '\\'
+      && (plain[index + 1] === '(' || plain[index + 1] === '[')
     ) {
-      const display = source[index + 1] === '[';
+      const display = plain[index + 1] === '[';
       const closer = display ? '\\]' : '\\)';
-      const end = source.indexOf(closer, index + 2);
-      if (end !== -1 && source.slice(index + 2, end).trim() !== '') {
-        const inner = source.slice(index + 2, end);
+      const end = plain.indexOf(closer, index + 2);
+      if (end !== -1 && plain.slice(index + 2, end).trim() !== '') {
+        const inner = plain.slice(index + 2, end);
         output += display ? `$$${inner}$$` : `$${inner}$`;
         index = end + 2;
-        atLineStart = false;
         continue;
       }
     }
     output += char;
     index += 1;
-    atLineStart = false;
   }
   return output;
+}
+
+/** Is this padded inner text plausibly a formula rather than currency / prose? */
+function isMathCandidate(trimmed: string): boolean {
+  if (!trimmed) return false;
+  // Commands, scripts, braces, relations and arithmetic are strong signals.
+  if (/[\\^_{}=<>+\-*/|]/.test(trimmed)) return true;
+  // A single Latin/Greek variable with padding is still math (`$ x $`).
+  return /^[A-Za-z\u0370-\u03ff]$/.test(trimmed);
+}
+
+/** Trim inner whitespace on `$ ... $` and `$$ ... $$` pairs. */
+function trimDollarMathPadding(plain: string): string {
+  let output = '';
+  let index = 0;
+  while (index < plain.length) {
+    const char = plain[index];
+    if (char === '\\') {
+      output += plain.slice(index, Math.min(plain.length, index + 2));
+      index += Math.min(2, plain.length - index);
+      continue;
+    }
+    if (char !== '$') {
+      output += char;
+      index += 1;
+      continue;
+    }
+    let runEnd = index;
+    while (runEnd < plain.length && plain[runEnd] === '$') runEnd += 1;
+    const runLength = runEnd - index;
+    if (runLength > 2) {
+      output += plain.slice(index, runEnd);
+      index = runEnd;
+      continue;
+    }
+    if (runLength === 2) {
+      // Display math already accepts surrounding newlines/spaces in
+      // pulldown-cmark. Leave its formatting untouched.
+      output += plain.slice(index, runEnd);
+      index = runEnd;
+      continue;
+    }
+    let close = -1;
+    let search = runEnd;
+    while (search < plain.length) {
+      const next = plain.indexOf('$', search);
+      if (next === -1) break;
+      let backslashes = 0;
+      for (let cursor = next - 1; cursor >= 0 && plain[cursor] === '\\'; cursor -= 1) backslashes += 1;
+      if (backslashes % 2 === 1) {
+        search = next + 1;
+        continue;
+      }
+      let nextEnd = next;
+      while (nextEnd < plain.length && plain[nextEnd] === '$') nextEnd += 1;
+      const nextLength = nextEnd - next;
+      if (nextLength === 1) {
+        close = next;
+        break;
+      }
+      search = nextEnd;
+    }
+    if (close === -1) {
+      output += plain.slice(index, runEnd);
+      index = runEnd;
+      continue;
+    }
+    const inner = plain.slice(runEnd, close);
+    const trimmed = inner.trim();
+    const stop = close + runLength;
+    if (trimmed && inner !== trimmed && isMathCandidate(trimmed)) {
+      output += `$${trimmed}$`;
+    } else {
+      output += plain.slice(index, stop);
+    }
+    index = stop;
+  }
+  return output;
+}
+
+export function normalizeTexDelimiters(source: string): string {
+  if (!source.includes('\\(') && !source.includes('\\[') && !source.includes('$')) return source;
+  return transformOutsideCode(source, (plain) => trimDollarMathPadding(convertBackslashDelimiters(plain)));
 }

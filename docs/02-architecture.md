@@ -280,3 +280,8 @@ type OpenTab = {
 - **客户端 KaTeX**：`src/app/lib/math.ts` 的 `renderMathElements(root)` 只看 `.math.math-inline|display` 占位符；没有则不 import。首次需要时 `Promise.all([import('katex'), import('katex/dist/katex.min.css')])`，由 Vite 生成 lazy `katex-*.js`、`katex-*.css` 与本地字体（约 1.07MB，无 CDN）。`katex.renderToString(...,{displayMode,trust:false,throwOnError:false,strict:'ignore',output:'htmlAndMathml'})` 替换 placeholder innerHTML，加 `math-rendered`。`trust:false` 阻止 `\href` 等；`throwOnError:false` 保留可读错误；加载失败保留源码文本。
 - **集成/样式**：`MarkdownViewer` 在 DOM 插入与 highlight.js 之后 `await renderMathElements`；`NotebookViewer.MarkdownCell` 以 ref + `[html]` effect 调用同一函数，Notebook 其他状态变化不会重写已渲染公式。`app.css` 设置 display 公式块级居中、横向滚动、行内字号；`.katex-display` 的计算 `display:block` 已由 E2E 验证 CSS 动态加载成功。
 - **依赖/示例**：`katex@0.19.5`（MIT）加入 package；`markdown-lab.md` 与 demo Notebook 首个 Markdown 单元增加公式示例；已有 OPFS 示例不强制覆盖。Rust 测试 8 个、Vitest 39 个、E2E 8 个均通过（详见 `10-v0.2.3-math.md`）。
+
+### 14.1 v0.2.4 增补：美元公式内侧空白
+
+- pulldown-cmark 的 `can_open`/`can_close` 规则拒绝开 `$` 后、闭 `$` 前的 ASCII 空白，导致常见导出 `$\alpha $`、`$ \alpha $` 显示原文。
+- `src/app/lib/tex.ts` 重构为 `transformOutsideCode` + `convertBackslashDelimiters` + `trimDollarMathPadding`：仅当单 `$...$` 内层有首尾空白且 `trim()` 后 `isMathCandidate`（含 LaTeX/运算符或单个拉丁/希腊字母）时去掉边缘空白；`$$...$$` display 保持原样，跳过代码区/转义美元/未配对。货币 `$ 5 and $ 10`、`$ USD $` 不变。示例新增 `($\alpha $ 为实数)`；Vitest 42、Rust 8、E2E 8 通过（`11-v0.2.4-math-padding.md`）。

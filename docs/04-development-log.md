@@ -178,3 +178,24 @@ release/folio-desk-0.2.0.zip (+ .sha256)
 
 ### 文档
 - 新增 `docs/10-v0.2.3-math.md`；更新 README、06、01、04、THIRD-PARTY、09、companion README 索引。
+
+## 2026-12-30 v0.2.4（带空格的美元公式修复）
+
+### 用户反馈
+- 提供截图：`($\alpha $为实数)` 的公式未渲染，仍显示原始 `$\alpha $`；其余公式正常。属于 v0.2.3 的遗漏场景。
+
+### 根因
+- pulldown-cmark 0.13.6 的 `$` math can_open 要求起始后一个字节不是 ASCII 空白，can_close 要求结束前一个字节不是 ASCII 空白；`$\alpha $` 因尾部空格不被识别；v0.2.3 只补了反斜杠定界符转换，未处理美元内侧空白。
+
+### 实施
+- 重构 `src/app/lib/tex.ts`：`transformOutsideCode` 统一跳过 fenced/inline code；plain 段先 `convertBackslashDelimiters` 再 `trimDollarMathPadding`。
+- `trimDollarMathPadding` 只配对单 `$...$`，保留 `$$...$$` 原样；跳过转义 `$`/未配对；内侧有首尾空白且 `isMathCandidate(trimmed)`（含 `\ ^ _ { } = < > + - * / |` 或单个拉丁/希腊字母）时 trim 边缘空白；不转换 padding 前后不像数学的文本/货币（`$ 5 and $ 10`、`$ USD $` 保持）。
+- `tests/unit/tex.test.ts` +3 用例（共 8）：截图相同 `($\alpha $为实数)`、反斜杠带空格、单变量、货币、代码隔离、display 保持。
+- `public/demo/files/docs/markdown-lab.md` 新增 `($\alpha $ 为实数)` 示例；E2E inline 渲染数 3→4。
+- 扩展版本 0.2.4（package/lock/manifest）；Companion 保持 0.2.1；旧 0.2.3 zip 删除，发布包改为 `release/folio-desk-0.2.4.zip`。
+
+### 验证
+- Vitest **42 passed / 5 files**；Rust 8 passed；E2E **8 passed**（约 54.1s，使用 17322 测试 Companion，默认 17321 保持运行）。E2E `folio.spec.ts` 的 inline 4 / display 2 / 无 katex-error / code 内原样 / CSS computed block 全部通过；Notebook/耗时/抖动/Unicode/PDF/Explorer/Office 回归通过。
+
+### 文档
+- 新增 `docs/11-v0.2.4-math-padding.md`；更新 README、06、01、04、10、02、companion README 索引。

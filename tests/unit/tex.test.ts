@@ -33,4 +33,25 @@ describe('normalizeTexDelimiters', () => {
     const expected = '**bold** $a$\n\n`code \\(b\\)`\n\n$$c$$\n\n$d$';
     expect(normalizeTexDelimiters(source)).toBe(expected);
   });
+
+  it('trims inner whitespace on dollar math (the common export style)', () => {
+    expect(normalizeTexDelimiters('(\\(\\alpha \\)为实数)')).toBe('($\\alpha$为实数)');
+    expect(normalizeTexDelimiters('($\\alpha $为实数)')).toBe('($\\alpha$为实数)');
+    expect(normalizeTexDelimiters('$ \\alpha + \\beta $')).toBe('$\\alpha + \\beta$');
+    // Display math ($$...$$) already tolerates padding in pulldown-cmark and is left as-is.
+    expect(normalizeTexDelimiters('$$ \\frac{a}{b} $$')).toBe('$$ \\frac{a}{b} $$');
+    expect(normalizeTexDelimiters('$ x $ and $E = mc^2 $')).toBe('$x$ and $E = mc^2$');
+  });
+
+  it('does not rewrite currency-looking amounts or padded prose', () => {
+    expect(normalizeTexDelimiters('It costs $ 5 and $ 10.')).toBe('It costs $ 5 and $ 10.');
+    expect(normalizeTexDelimiters('$5 and $10')).toBe('$5 and $10');
+    expect(normalizeTexDelimiters('$ USD $')).toBe('$ USD $');
+  });
+
+  it('trims dollar padding outside code but not inside code', () => {
+    expect(normalizeTexDelimiters('`$ x $` and $ \\alpha $')).toBe('`$ x $` and $\\alpha$');
+    const fenced = '```\n$ x $\n```\n$ y $';
+    expect(normalizeTexDelimiters(fenced)).toBe('```\n$ x $\n```\n$y$');
+  });
 });

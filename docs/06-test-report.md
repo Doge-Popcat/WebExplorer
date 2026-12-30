@@ -1,4 +1,4 @@
-# Folio Desk 测试报告（v0.1.0 基线 + v0.2.0 增补 + v0.2.1 hotfix + v0.2.2 Notebook polish + v0.2.3 math）
+# Folio Desk 测试报告（v0.1.0 基线 + v0.2.0 增补 + v0.2.1 hotfix + v0.2.2 Notebook polish + v0.2.3 math + v0.2.4 math padding）
 
 > 测试日期：2026-12-30（Asia/Shanghai）  
 > 被测构建：`dist/`（Vite 7.3.8 生产构建）  
@@ -12,6 +12,8 @@
 > **v0.2.2 更新（2026-12-30）**：Notebook 运行代码时不再出现/消失顶部提示条造成布局抖动，左侧 gutter 默认显示每单元耗时。扩展版本 0.2.2，Companion 仍为 0.2.1。当前最终状态见 §8 与 [09-v0.2.2-notebook-timing.md](09-v0.2.2-notebook-timing.md)；发布包改为 `release/folio-desk-0.2.2.zip`。
 
 > **v0.2.3 更新（2026-12-30）**：Markdown/Notebook Markdown 单元支持 LaTeX 数学公式（`$...$`、`$$...$$`、`\(...\)`、`\[...\]`），Rust 引擎启用 pulldown-cmark math，浏览器按需加载 KaTeX 0.19.5。当前最终状态见 §9 与 [10-v0.2.3-math.md](10-v0.2.3-math.md)；发布包为 `release/folio-desk-0.2.3.zip`。
+
+> **v0.2.4 更新（2026-12-30）**：修复部分公式未渲染——pulldown-cmark 不接受开 `$` 后/闭 `$` 前有空白，截图中的 `($\alpha $为实数)` 因此漏识别。现在对不位于代码区域的成对 `$ ... $` 做内侧空白规范化（保守判定像数学，不动货币/文本；display `$$...$$` 保持）。扩展版本 0.2.4，Companion 仍 0.2.1；当前最终状态见 §10 与 [11-v0.2.4-math-padding.md](11-v0.2.4-math-padding.md)。
 
 ## 1. 自动测试结果
 
@@ -265,3 +267,28 @@ CUA 在本会话报告的 `systemInput=false`，不允许跨窗口合成系统�
 
 - 扩展版本 0.2.3（package/lock/manifest）；Companion 与 exe 未变，仍 0.2.1；旧 0.2.2 zip 删除；新发布包 `release/folio-desk-0.2.3.zip`（6.33 MB），SHA-256 `08d40b587ec0a920a39ffc3ac0caed59168b8150551badc5ba2d6287157cdc81`。
 - 其他限制、升级步骤与安全检查见 [10-v0.2.3-math.md](10-v0.2.3-math.md)。
+
+## 10. v0.2.4 带空格美元公式修复（2026-12-30 第五版）
+
+### 10.1 根因/复现
+
+- 用户截图：`($\alpha $为实数)` 中 `$\alpha $` 未渲染，而其他公式正常渲染。检查 pulldown-cmark 0.13.6 源码确认：`can_open` 要求起始 `$` 下一个字节不是 ASCII whitespace，`can_close` 要求结束 `$` 前一个字节不是 ASCII whitespace。故 `$\alpha$` 正常、`$\alpha $` 与 `$ \alpha $` 不成为 math。
+- 该问题在 v0.2.3 的 math E2E 中没有覆盖（示例公式没有内侧空白），属于遗漏。
+
+### 10.2 修复/测试
+
+- `src/app/lib/tex.ts`：把原先单一 scanner 重构为 `transformOutsideCode(source, transform)`；transform 内先 `convertBackslashDelimiters`，再 `trimDollarMathPadding`。
+- `trimDollarMathPadding` 仅处理成对单 `$...$`，`$$...$$` 原样放行；跳过代码区/转义 `$`/未配对；内层有首尾空白且 `isMathCandidate(trimmed)` 时去除边缘空白。`isMathCandidate` = 含 LaTeX/运算符等信号（`\ ^ _ { } = < > + - * / |`）或单个拉丁/希腊字母；货币 `$ 5 and $ 10`、`$ USD $` 不变。
+- 新增 3 个 `tex.test.ts` 用例：`(\\(\\alpha \\)为实数)` 与 `($\\alpha $为实数)` → `($\\alpha$为实数)`；`$ \alpha + \beta $`/`$ x $` 规范化；`$$ \frac{a}{b} $$` 不变；货币不变；反引号/fenced code 内不变。
+- 示例 `markdown-lab.md` 新增带尾部空格的 `($\alpha $ 为实数)`；E2E inline 渲染数从 3 更新为 **4**，display 仍 2。
+
+### 10.3 自动结果
+
+- 扩展 manifest/dist `0.2.4`；Companion 仍 0.2.1。
+- Vitest **42 passed / 5 files**（`tex.test.ts` 5 → 8）。
+- Rust md-engine 8 passed（本轮未改 Rust）。
+- Playwright E2E **8 passed**（约 54.1s，Edge 159；17322 测试 Companion，不触碰默认 17321）。`folio.spec.ts` 的 4 inline/2 display/无 katex-error/代码内不渲染/KaTeX CSS computed block 断言全过；Notebook 与其余回归全过。
+
+### 10.4 版本/交付
+
+- 旧 0.2.3 zip 删除；新发布包 `release/folio-desk-0.2.4.zip`（6.33 MB），SHA-256 `a802cdf2bb9dbaf7d5995baa6bc6506aa86894716f84053bc620ebe4263dae03`。完整原因/升级步骤/边界见 [11-v0.2.4-math-padding.md](11-v0.2.4-math-padding.md)。

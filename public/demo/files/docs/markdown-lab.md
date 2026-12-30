@@ -12,6 +12,8 @@ Markdown 由 **Rust / WebAssembly** 引擎（`pulldown-cmark` + `ammonia`）渲�
 
 行内公式：$E = mc^2$、$\alpha + \beta = \gamma$，也可以写成 \(a^2 + b^2 = c^2\)。
 
+带空格定界符的导出写法也会渲染：($\alpha $ 为实数)。
+
 $$
 \int_0^1 x^2 \, dx = \frac{1}{3}
 $$

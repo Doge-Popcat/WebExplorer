@@ -3,7 +3,7 @@
 > 版本：0.1（2026-12-30，开发前基线）  
 > 产品名：**Folio Desk** —— 运行在 Edge 标签页里的本地文件工作台。
 
-> **实施状态（2026-12-30）**：v0.1.0 P0 功能已落地并通过自动/桌面测试；**v0.2.0** 增补独占全屏 Explorer、标签中键关闭、PDF 阅读（每行 1/2/3 页）、Notebook 阅读 + 可选安全 Rust Companion 的 IPython 内核；**v0.2.1** 修复中文 Windows 内核编码问题；**v0.2.2** 消除 Notebook 运行时的顶部提示抖动并默认显示每单元耗时；**v0.2.3** 支持 Markdown/Notebook Markdown 的 LaTeX 数学公式（KaTeX 按需加载，支持 `$...$` / `$$...$$` / `\(...\)` / `\[...\]`）。详见 [v0.2.3 说明](10-v0.2.3-math.md)、[v0.2.2 说明](09-v0.2.2-notebook-timing.md)、[v0.2.1 hotfix](08-v0.2.1-hotfix.md)、[v0.2.0 发布说明](07-v0.2.0-release-notes.md) 和 [测试报告](06-test-report.md)。P2 的 PotPlayer/ffmpeg 自动联动、完整 Office 迁移和 P3 终端不在本版本内，仍在 §6 路线图。
+> **实施状态（2026-12-30）**：v0.1.0 P0 功能已落地并通过自动/桌面测试；**v0.2.0** 增补独占全屏 Explorer、标签中键关闭、PDF 阅读（每行 1/2/3 页）、Notebook 阅读 + 可选安全 Rust Companion 的 IPython 内核；**v0.2.1** 修复中文 Windows 内核编码问题；**v0.2.2** 消除 Notebook 运行时的顶部提示抖动并默认显示每单元耗时；**v0.2.3** 支持 Markdown/Notebook Markdown 的 LaTeX 数学公式（KaTeX 按需加载，支持 `$...$` / `$$...$$` / `\(...\)` / `\[...\]`）；**v0.2.4** 修复 `$\alpha $` 等美元定界符内侧带空格的公式未渲染（详见 [v0.2.4 说明](11-v0.2.4-math-padding.md)、[v0.2.3 说明](10-v0.2.3-math.md)、[v0.2.2 说明](09-v0.2.2-notebook-timing.md)、[v0.2.1 hotfix](08-v0.2.1-hotfix.md)、[v0.2.0 发布说明](07-v0.2.0-release-notes.md) 和 [测试报告](06-test-report.md)）。P2 的 PotPlayer/ffmpeg 自动联动、完整 Office 迁移和 P3 终端不在本版本内，仍在 §6 路线图。
 
 ## 1. 产品目标
 

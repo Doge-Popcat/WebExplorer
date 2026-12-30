@@ -96,4 +96,4 @@ copy .cargo-target\companion\release\folio-companion.exe companion\folio-compani
 - Playwright + Edge 159：打开 Notebook 时没有 Companion → 离线阅读 + 提示；由测试启动 Companion 后点击连接内核；运行代码单元输出 `IPython kernel says hello, Folio Desk!` 与 `[0, 1, 4, 9, 16, 25]`；关闭再打开 Notebook 自动启动内核；点击关闭内核后状态回到未连接。
 - 0.2.1 中文管道回归：含中文/emoji 的代码输入与输出、`os.write(1, ...)` 原生 stdout 噪声、`Companion 0.2.1` 状态显示通过；旧 0.2.0 在同一测试中会报 `stream did not contain valid UTF-8`。
 
-版本历史与更完整的验证记录在父目录 `docs/10-v0.2.3-math.md`、`docs/09-v0.2.2-notebook-timing.md`、`docs/08-v0.2.1-hotfix.md`、`docs/07-v0.2.0-release-notes.md`、`docs/06-test-report.md`。Companion 本身在 0.2.2/0.2.3 未改动，仍为 0.2.1。
+版本历史与更完整的验证记录在父目录 `docs/11-v0.2.4-math-padding.md`、`docs/10-v0.2.3-math.md`、`docs/09-v0.2.2-notebook-timing.md`、`docs/08-v0.2.1-hotfix.md`、`docs/07-v0.2.0-release-notes.md`、`docs/06-test-report.md`。Companion 本身在 0.2.2–0.2.4 未改动，仍为 0.2.1。

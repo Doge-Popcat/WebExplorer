@@ -1,4 +1,4 @@
-# Folio Desk 测试报告（v0.1.0 基线 + v0.2.0 增补 + v0.2.1 hotfix + v0.2.2 Notebook polish + v0.2.3 math + v0.2.4 math padding）
+# Folio Desk 测试报告（v0.1.0 基线 + v0.2.0 增补 + v0.2.1 hotfix + v0.2.2 Notebook polish + v0.2.3 math + v0.2.4 math padding + v0.2.5 math repair）
 
 > 测试日期：2026-12-30（Asia/Shanghai）  
 > 被测构建：`dist/`（Vite 7.3.8 生产构建）  
@@ -14,6 +14,8 @@
 > **v0.2.3 更新（2026-12-30）**：Markdown/Notebook Markdown 单元支持 LaTeX 数学公式（`$...$`、`$$...$$`、`\(...\)`、`\[...\]`），Rust 引擎启用 pulldown-cmark math，浏览器按需加载 KaTeX 0.19.5。当前最终状态见 §9 与 [10-v0.2.3-math.md](10-v0.2.3-math.md)；发布包为 `release/folio-desk-0.2.3.zip`。
 
 > **v0.2.4 更新（2026-12-30）**：修复部分公式未渲染——pulldown-cmark 不接受开 `$` 后/闭 `$` 前有空白，截图中的 `($\alpha $为实数)` 因此漏识别。现在对不位于代码区域的成对 `$ ... $` 做内侧空白规范化（保守判定像数学，不动货币/文本；display `$$...$$` 保持）。扩展版本 0.2.4，Companion 仍 0.2.1；当前最终状态见 §10 与 [11-v0.2.4-math-padding.md](11-v0.2.4-math-padding.md)。
+
+> **v0.2.5 更新（2026-12-30）**：修复“有些公式渲染错误”——KaTeX 对行内 display-only 环境（如 `\begin{align}`）和导出缺失结尾括号的公式报错后显示红色原文。现在仅当原公式失败时自动重试 inline 环境安全化（align→aligned 等）、补齐尾随括号，再退 display mode；正常公式路径不变。扩展版本 0.2.5，Companion 仍 0.2.1。当前最终状态见 §11 与 [12-v0.2.5-math-repair.md](12-v0.2.5-math-repair.md)。
 
 ## 1. 自动测试结果
 
@@ -292,3 +294,24 @@ CUA 在本会话报告的 `systemInput=false`，不允许跨窗口合成系统�
 ### 10.4 版本/交付
 
 - 旧 0.2.3 zip 删除；新发布包 `release/folio-desk-0.2.4.zip`（6.33 MB），SHA-256 `a802cdf2bb9dbaf7d5995baa6bc6506aa86894716f84053bc620ebe4263dae03`。完整原因/升级步骤/边界见 [11-v0.2.4-math-padding.md](11-v0.2.4-math-padding.md)。
+
+## 11. v0.2.5 KaTeX 错误公式自动修复（2026-12-30 第六版）
+
+### 11.1 原因
+
+- 用户第二组截图红色原文由 KaTeX `throwOnError:false` 的局部错误回退产生（KaTeX 0.19.5 不再稳定输出 `.katex-error` 类，所以旧 E2E 的 `katex-error`=0 不足）。
+- 典型 1：`\begin{align}` 写在 inline `$...$` → `KaTeX parse error: {align} can be used only in display mode.`；参数方程中的 `k=\frac{...}` 后续部分仍可渲染为黑字，造成“部分红、部分正常”的截图。
+- 典型 2：导出的公式末尾少 `}` → `Expected '}', got 'EOF'`，整个未闭合组显示红色原文。
+
+### 11.2 实现/测试
+
+- 新增 `src/app/lib/mathRepair.ts`：`mathRenderAttempts(latex, displayMode)` 候选依次为原始 → inline 环境映射（align/align*→aligned、gather/gather*→gathered、alignat/alignat*→alignedat、split/flalign/eqnarray/multline 对应 aligned/gathered、equation/displaymath 解包）→ 末尾补未闭合 `{` 的 `}` → 两者组合 → inline 再尝试 displayMode=true。
+- `math.ts` 改为先以 `throwOnError:true` 逐候选渲染；成功则加 `math-repaired` / `math-display-fallback`，失败才用 `throwOnError:false` 红色原文并加 `math-error` + console.warn。正常有效公式第一候选直接成功，不受影响。`trust:false` 等安全选项不变。
+- CSS：`.math-inline.math-display-fallback` 以块级居中/横向滚动显示。
+- 新增 `tests/unit/mathRepair.test.ts` **6 tests**：原公式不动、inline align→aligned 且仍 inline、gather/alignat/equation 映射、缺尾括号（截图公式）补全后可渲染、转义括号不误计、未知命令不可修复。Vitest 合计 **48 passed / 6 files**。
+- `markdown-lab.md` 增加行内 align 参数方程；E2E `.math.math-inline.math-rendered` **5**、`.math-repaired` **1**、`.math-error` **0**、无红色 `#cc0000` span、无 `katex-error`；display 2；代码隔离和其余回归通过。
+- Playwright E2E 8 passed（约 54.0s，使用 17322 测试 Companion，默认 17321 保持运行）；Rust 8 passed（本轮未改）。
+
+### 11.3 版本/交付
+
+- 扩展 manifest/dist **0.2.5**；Companion 0.2.1 未变；旧 0.2.4 zip 删除；新发布包 `release/folio-desk-0.2.5.zip`（6.33 MB），SHA-256 `46b0d0ed7d81810f9c161f0a5257cf0fcb56f01333d2ad83753a1ccbe019fb45`。完整说明见 [12-v0.2.5-math-repair.md](12-v0.2.5-math-repair.md)。

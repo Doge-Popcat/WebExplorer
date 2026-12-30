@@ -285,3 +285,10 @@ type OpenTab = {
 
 - pulldown-cmark 的 `can_open`/`can_close` 规则拒绝开 `$` 后、闭 `$` 前的 ASCII 空白，导致常见导出 `$\alpha $`、`$ \alpha $` 显示原文。
 - `src/app/lib/tex.ts` 重构为 `transformOutsideCode` + `convertBackslashDelimiters` + `trimDollarMathPadding`：仅当单 `$...$` 内层有首尾空白且 `trim()` 后 `isMathCandidate`（含 LaTeX/运算符或单个拉丁/希腊字母）时去掉边缘空白；`$$...$$` display 保持原样，跳过代码区/转义美元/未配对。货币 `$ 5 and $ 10`、`$ USD $` 不变。示例新增 `($\alpha $ 为实数)`；Vitest 42、Rust 8、E2E 8 通过（`11-v0.2.4-math-padding.md`）。
+
+### 14.2 v0.2.5 增补：KaTeX 解析失败回退
+
+- `src/app/lib/mathRepair.ts` 的 `mathRenderAttempts(latex, displayMode)` 纯函数：原始 → inline 环境安全化（align/align*→aligned、gather/gather*→gathered、alignat/alignat*→alignedat、split/flalign/eqnarray→aligned、multline→gathered、equation/displaymath unwrap）→ 末尾补未闭合 `{` 的 `}` → 组合 → inline 失败再试 display 模式。转义花括号不计数；不可修复命令仍失败。
+- `math.ts` 先逐候选 `throwOnError:true`；成功加 `math-repaired`/`math-display-fallback`；全部失败才用 `throwOnError:false` 红色原文 + `math-error` + console.warn。`trust:false` 安全设置不变。
+- 关键经验：KaTeX 0.19.5 的 `throwOnError:false` 错误回退不总带 `katex-error` 类，因此 E2E 同时断言 `.math-error`、`math-repaired` 与 KaTeX 输出中无 `#cc0000` 红色样式 span，避免假阴性。CSS 给 inline display-fallback 块级居中。
+- 新增 mathRepair 6 tests；demo `markdown-lab.md` 加入行内 align 参数方程；Vitest 48、E2E 8 通过（`12-v0.2.5-math-repair.md`）。

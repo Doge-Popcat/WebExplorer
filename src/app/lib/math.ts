@@ -1,3 +1,5 @@
+import { mathRenderAttempts } from './mathRepair';
+
 type KatexApi = typeof import('katex').default;
 
 const MATH_SELECTOR = '.math.math-inline, .math.math-display';
@@ -42,15 +44,42 @@ export async function renderMathElements(root: ParentNode | null): Promise<void>
     const source = placeholder.textContent ?? '';
     const displayMode = placeholder.classList.contains('math-display');
     try {
-      placeholder.innerHTML = katex.renderToString(source, {
-        displayMode,
-        throwOnError: false,
-        strict: 'ignore',
-        trust: false,
-        output: 'htmlAndMathml',
-      });
+      let rendered = '';
+      let firstError: unknown = null;
+      let repaired: { displayMode: boolean; repaired: boolean } | null = null;
+      for (const attempt of mathRenderAttempts(source, displayMode)) {
+        try {
+          rendered = katex.renderToString(attempt.tex, {
+            displayMode: attempt.displayMode,
+            throwOnError: true,
+            strict: 'ignore',
+            trust: false,
+            output: 'htmlAndMathml',
+          });
+          repaired = attempt;
+          break;
+        } catch (reason) {
+          if (firstError === null) firstError = reason;
+        }
+      }
+      if (!repaired) {
+        // Keep the readable red source for genuinely broken formulas instead
+        // of letting one bad cell break the whole Markdown document.
+        rendered = katex.renderToString(source, {
+          displayMode,
+          throwOnError: false,
+          strict: 'ignore',
+          trust: false,
+          output: 'htmlAndMathml',
+        });
+        placeholder.classList.add('math-error');
+        console.warn('[Folio Desk] KaTeX could not render a formula after repair attempts', firstError);
+      }
+      placeholder.innerHTML = rendered;
       placeholder.classList.add('math-rendered');
-      placeholder.dataset.mathDisplay = displayMode ? 'block' : 'inline';
+      if (repaired?.repaired) placeholder.classList.add('math-repaired');
+      if (repaired && repaired.displayMode !== displayMode) placeholder.classList.add('math-display-fallback');
+      placeholder.dataset.mathDisplay = (repaired?.displayMode ?? displayMode) ? 'block' : 'inline';
     } catch (reason) {
       placeholder.classList.add('math-error');
       console.warn('[Folio Desk] KaTeX render failed', reason);

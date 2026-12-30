@@ -199,3 +199,26 @@ release/folio-desk-0.2.0.zip (+ .sha256)
 
 ### 文档
 - 新增 `docs/11-v0.2.4-math-padding.md`；更新 README、06、01、04、10、02、companion README 索引。
+
+## 2026-12-30 v0.2.5（KaTeX 部分错误公式自动修复）
+
+### 用户反馈
+- 新截图：参数方程中的 `\begin{align}` 在 inline `$...$` 里被显示红色原文；另一“完全事件组”公式也是红色原文。属于 KaTeX 识别后的解析错误，不是未识别定界符。
+
+### 根因
+- KaTeX 默认 `throwOnError:false` 会把整个未闭合分组/失败段显示红色；KaTeX 0.19.5 不总输出 `.katex-error` 类，旧 E2E 仅检查该类不足。
+- inline `\begin{align}` 触发 `{align} can be used only in display mode.`；公式末尾少 `}` 触发 `Expected '}', got 'EOF'`。
+
+### 实施
+- 新增 `src/app/lib/mathRepair.ts`：`mathRenderAttempts` 先原公式；失败后尝试 inline 环境映射（align→aligned、gather→gathered、alignat→alignedat、split/flalign/eqnarray→aligned、multline→gathered；equation/displaymath unwrap）、末尾补缺失 `}`（忽略转义括号）、组合；inline 仍失败时尝试 displayMode=true。
+- `math.ts`：改用 `throwOnError:true` 逐候选；成功给占位符 `math-repaired`/`math-display-fallback`；全部失败才用红色原文回退 + `math-error` + console.warn。`trust:false`、`strict:'ignore'`、`output:'htmlAndMathml'` 不变。
+- CSS 增加 `.math-inline.math-display-fallback` 块级居中/横向滚动样式。
+- `markdown-lab.md` 新增 inline `\begin{align}` 参数方程（E2E inline 4→5）；`tests/unit/mathRepair.test.ts` 新增 6 tests（真实 KaTeX 渲染验证），合计 48 tests。
+- 扩展版本 0.2.5（package/lock/manifest）；Companion 保持 0.2.1；旧 0.2.4 zip 删除，发布包改为 `release/folio-desk-0.2.5.zip`。
+
+### 验证
+- Vitest **48 passed / 6 files**；Rust 8 passed；Playwright full E2E 8 passed（约 54.0s，17322 测试 Companion）；新增红色样式 span、math-error、math-repaired 断言后 Markdown 用例复跑通过。
+- E2E：inline 5（含 inline align 自动修复）、display 2、math-repaired=1、math-error=0、无 #cc0000 span、无 .katex-error、KaTeX CSS computed block；代码内 $x$ / \(x\) 不渲染；Notebook/计时/抖动/Unicode/PDF/Explorer/Office 回归通过。
+
+### 文档
+- 新增 `docs/12-v0.2.5-math-repair.md`；更新 README、06、01、04、11、02、companion README 索引。

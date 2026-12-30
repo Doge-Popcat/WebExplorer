@@ -14,6 +14,8 @@ Markdown 由 **Rust / WebAssembly** 引擎（`pulldown-cmark` + `ammonia`）渲�
 
 带空格定界符的导出写法也会渲染：($\alpha $ 为实数)。
 
+行内公式里的对齐环境也会自动转换为 KaTeX 可渲染的形式：$\left\{ \begin{align} & x=\varphi (t) \\ & y=\psi (t) \\ \end{align} \right.$。
+
 $$
 \int_0^1 x^2 \, dx = \frac{1}{3}
 $$

@@ -1,15 +1,15 @@
 # Folio Desk — 浏览器里的本地文件工作台
 
-> **WebExplorer / Folio Desk v0.2.1**。面向 Microsoft Edge 的 Manifest V3 扩展：拖入本机文件夹后，在独占全屏的资源管理器、代码/Markdown/PDF/Notebook 阅读器、图片/视频查看器与基础 Office 编辑器之间工作。文件处理在本机浏览器内完成；可选的本机 **Rust Companion** 在需要时提供真实 IPython 内核。
+> **WebExplorer / Folio Desk v0.2.2**。面向 Microsoft Edge 的 Manifest V3 扩展：拖入本机文件夹后，在独占全屏的资源管理器、代码/Markdown/PDF/Notebook 阅读器、图片/视频查看器与基础 Office 编辑器之间工作。文件处理在本机浏览器内完成；可选的本机 **Rust Companion** 在需要时提供真实 IPython 内核。
 
-![Folio Desk 全屏文件资源管理器（v0.2.0 截图，功能沿用至 0.2.1）](docs/screenshots/v020-full-explorer.png)
+![Folio Desk 全屏文件资源管理器（v0.2.0 截图，功能沿用至 0.2.2）](docs/screenshots/v020-full-explorer.png)
 
 ## 立即使用
 
-1. **已经安装旧版本？** 不要直接用旧标签测试。打开 `edge://extensions` → 找到 Folio Desk → 点击**重新加载/刷新**；background 会尝试刷新已有工作台标签，若未自动刷新就关闭旧标签再点工具栏图标。确认顶栏/底部状态栏显示 **`v0.2.1`**（如果是 v0.2.0 请更新，它存在 Windows 中文 Notebook 内核编码问题，见 [0.2.1 hotfix](docs/08-v0.2.1-hotfix.md)）。旧发布包已删除。**从 0.2.0 升级到 0.2.1 还需要替换 `companion/folio-companion.exe` 与 `kernel_worker.py` 并重启 Companion**；0.2.1 的 exe 约 376 KB，health/界面会显示 `0.2.1`。
+1. **已经安装旧版本？** 不要直接用旧标签测试。打开 `edge://extensions` → 找到 Folio Desk → 点击**重新加载/刷新**；background 会尝试刷新已有工作台标签，若未自动刷新就关闭旧标签再点工具栏图标。确认顶栏/底部状态栏显示 **`v0.2.2`**。**0.2.2 只更新扩展**，Companion 保持 0.2.1，无需替换正在运行的 exe。如果仍是从 v0.2.0 升级，请先按 [0.2.1 hotfix](docs/08-v0.2.1-hotfix.md) 同时替换 `companion/folio-companion.exe` 与 `kernel_worker.py`（新 exe 约 376 KB，health 显示 `0.2.1`）。旧发布包已删除。
 2. 全新安装：`edge://extensions` → 开启 **开发人员模式** → **加载解压缩的扩展**，选择：
    - 已构建好的 [`dist/`](dist/)（当前本机工作区已有；若从 GitHub 克隆，先执行 `npm ci && npm run build` 生成）
-   - 或解压 [`release/folio-desk-0.2.1.zip`](release/folio-desk-0.2.1.zip)，加载其中的 `folio-desk/`；zip 同时包含可选的 `companion/` 与 README
+   - 或解压 [`release/folio-desk-0.2.2.zip`](release/folio-desk-0.2.2.zip)，加载其中的 `folio-desk/`；zip 同时包含可选的 `companion/` 与 README
 3. 首次加载会自动打开工作台。以后浏览器启动时也会自动打开（可在“设置 → 启动”中关闭）。工具栏的 Folio Desk 图标也可以随时打开/聚焦工作台。
 4. 在欢迎页点击 **打开本机文件夹**，或直接把文件夹拖进页面。选择/授权后进入**全屏资源管理器**：双击文件夹进入、双击文件打开；打开文件后才是带侧栏与标签页的编辑器布局，顶栏“资源管理器”可回到全屏 Explorer。
 5. 不熟悉时先点击 **进入示例工作区**：16 个内置文件（含 PDF 报告与 Notebook）存放在 OPFS 虚拟磁盘中，不影响本机文件，适合试用所有查看/编辑功能。v1 示例升级到 v2 时只补充新文件，不覆盖已有示例修改。
@@ -29,7 +29,7 @@
 | 视频 / 音频 | 原生 `<video>` / `<audio>`，播放/暂停/进度/音量，失败时给出编解码提示 | 能力取决于 Edge 内置编解码器；本机测试的 MP4/H.264 可正常播放 |
 | PDF | **pdf.js 本地阅读器**：每行 **1 / 2 / 3 页**切换、缩放/适应页宽、旋转、输入页码跳转；仅渲染近视口页面，离屏卸载 canvas | 画布阅读，无文本选择/搜索/批注/书签；字体/CMap/wasm 随扩展本地打包 |
 | Notebook | `.ipynb` 阅读：Rust 渲染 Markdown、代码高亮、已有输出（stream/text/plain/PNG/JPEG/SVG/HTML sandbox）；可切 JSON 源码编辑保存 | 运行输出不回写 .ipynb；HTML 输出脚本禁用 |
-| IPython 内核（可选） | 安全 Rust Companion 提供本地 API；打开 Notebook 自动请求启动真实 ipykernel，支持单单元/全部运行、关闭内核；设置中的端口与自动启动开关 | 需手动运行 `companion/folio-companion.exe`；依赖本机 Python Jupyter 包；仅 loopback，非自动系统服务 |
+| IPython 内核（可选） | 安全 Rust Companion 提供本地 API；打开 Notebook 自动请求启动真实 ipykernel，支持单单元/全部运行、关闭内核；运行时不插入/移除顶部提示条（布局稳定），左侧 gutter 默认显示每单元耗时（ms/s） | 需手动运行 `companion/folio-companion.exe`；依赖本机 Python Jupyter 包；仅 loopback，非自动系统服务；耗时是本次运行墙钟时间，不写回 ipynb |
 | DOCX | `docx-preview` 只读预览；基础编辑 = `mammoth` → contenteditable → `docx` 重建，保存前二次确认；保留粗体/斜体/下划线 | **会简化复杂格式**；不保证图片/页眉页脚/精确排版 |
 | XLSX | ExcelJS 读取/写回，单元格值与公式文本编辑、多工作表切换、扩大可视行列、↑/↓ 在行间移动焦点、Enter 向右 | 图表/条件格式/宏等不保证保留；不计算公式；显示上限 200 行 × 40 列 |
 | PPTX | JSZip + OOXML 解析，近似画布重建纯色背景和文本框；编辑文字片段写回对应 `<a:t>`，其余部件不动 | 不完整渲染图片/图表/动画/SmartArt/主题；不是高保真幻灯片编辑器 |
@@ -65,7 +65,7 @@ npm ci
 npm run build          # tsc --noEmit + vite build -> dist/
 npm test               # Vitest 单元测试
 npm run test:e2e       # Playwright + Edge，加载 dist/，独立临时配置
-npm run package        # build + 打包 release/folio-desk-0.2.1.zip（含 companion 运行时 + README）+ sha256
+npm run package        # build + 打包 release/folio-desk-0.2.2.zip（含 companion 0.2.1 运行时 + README）+ sha256
 ```
 
 WASM 引擎已随仓库提供（`src/generated/md-engine/`），普通构建无需 Rust。要修改引擎：
@@ -123,12 +123,12 @@ folio-desk/                         ← GitHub 仓库根目录 (WebExplorer)
 
 - **Rust**：`cargo test` 7 passed（渲染、GFM 表格/任务列表、原始 HTML 过滤/消毒、`javascript:` 链接、硬换行、代码语言 class）。
 - **Vitest**：4 个测试文件，**34 passed**（v0.2.0 新增 Companion 端口校验与 Notebook 路由等）。
-- **Playwright E2E**：**8 个场景全部通过**（最终复跑约 53.1s，Edge 159，独立临时配置，详见 [测试报告](docs/06-test-report.md) §6）：原 5 个场景回归（含中键关闭标签）；新增全屏 Explorer（导航/搜索/排序/视图/多选/键盘）；PDF（6 页示例、每行 1/2/3 页布局、懒渲染）；Notebook（离线阅读已有输出、“启动 Companion → 连接 → 运行真实 ipykernel 单元 → 关闭重开自动启动 → 关闭内核”）。
+- **Playwright E2E**：**8 个场景全部通过**（v0.2.2 最终复跑约 52.7s，Edge 159，独立临时配置，详见 [测试报告](docs/06-test-report.md) §6/§7/§8）：原 5 个场景回归（含中键关闭标签）；全屏 Explorer（导航/搜索/排序/视图/多选/键盘）；PDF（6 页示例、每行 1/2/3 页布局、懒渲染）；Notebook（离线阅读已有输出、“启动 Companion → 连接 → 运行真实 ipykernel 单元 → 关闭重开自动启动 → 关闭内核”、中文/emoji 回归、运行中无布局抖动、每单元耗时显示）。
 - **桌面实测**（CUA 控制可见 Edge 159）：真实系统文件夹选择 + 权限提示、目录树展开、Markdown 相对链接、右键菜单、重命名、真实磁盘编辑并 Ctrl+S 保存、图片、视频播放、真实 XLSX 打开、新建与永久删除；另用 Edge DevTools 协议发送文件夹拖放事件（真实本机目录），CUA 点击 Edge 的保存更改授权气泡，工作区成功加载。截图在 [`docs/screenshots/desktop/`](docs/screenshots/desktop/)。
 - **按需加载/内存抽样**：欢迎页仅加载外壳（JSHeap ~3.3 MB）；进入示例树 ~4.2 MB；打开 Markdown 后 ~4.9 MB，且只新增 MarkdownViewer chunk 与 WASM；打开 XLSX 后才加载 `exceljs.min-*.js` 等 chunk，堆 ~8.2 MB；关闭 XLSX 标签并强制 GC 后 ~6.9 MB，DOM 中 `.xlsx-grid` 数量为 0。已加载的 ES module 缓存不会自动卸载，但远低于“同时启用所有引擎”的量级。详见测试报告。
 - 完整截图、逐项验收、未完成项和已知缺陷见 [测试报告](docs/06-test-report.md)。
 
-> v0.2.1 的中文 Windows 内核连接 hotfix 见 [v0.2.1 修复说明](docs/08-v0.2.1-hotfix.md)。v0.2.0 的完整功能/边界见 [v0.2.0 发布说明](docs/07-v0.2.0-release-notes.md)（0.2.0 exe 有编码缺陷，请使用 0.2.1）。
+> v0.2.2 的 Notebook 运行稳定性与耗时显示见 [v0.2.2 更新说明](docs/09-v0.2.2-notebook-timing.md)；中文 Windows 内核连接 hotfix 见 [v0.2.1 修复说明](docs/08-v0.2.1-hotfix.md)。v0.2.0 的完整功能/边界见 [v0.2.0 发布说明](docs/07-v0.2.0-release-notes.md)。
 
 ## 文档索引
 
@@ -141,6 +141,7 @@ folio-desk/                         ← GitHub 仓库根目录 (WebExplorer)
 - [第三方组件说明](docs/THIRD-PARTY.md)
 - [v0.2.0 发布说明](docs/07-v0.2.0-release-notes.md)
 - [v0.2.1 中文内核编码 hotfix](docs/08-v0.2.1-hotfix.md)
+- [v0.2.2 Notebook 不抖动 + 耗时显示](docs/09-v0.2.2-notebook-timing.md)
 - [Companion 使用与 API 文档](companion/README.md)
 
 ## 仓库

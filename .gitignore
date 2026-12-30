@@ -9,3 +9,5 @@ playwright-report/
 .tmp/
 npm-install*.log
 companion/target/
+companion/tmp*.json
+/tmp*.json

@@ -45,6 +45,14 @@ function stripAnsi(text: string): string {
   return text.replace(ANSI, '');
 }
 
+function formatDuration(durationMs: number): string {
+  if (durationMs < 1000) return `${Math.max(1, Math.round(durationMs))} ms`;
+  if (durationMs < 60_000) return `${(durationMs / 1000).toFixed(durationMs < 10_000 ? 2 : 1)} s`;
+  const minutes = Math.floor(durationMs / 60_000);
+  const seconds = ((durationMs % 60_000) / 1000).toFixed(1);
+  return `${minutes}m ${seconds}s`;
+}
+
 function parseNotebook(source: string): NotebookDocument {
   const parsed: unknown = JSON.parse(source);
   if (!parsed || typeof parsed !== 'object' || !Array.isArray((parsed as { cells?: unknown }).cells)) {
@@ -156,6 +164,7 @@ export default function NotebookViewer({ tab, settings }: Props) {
   const [kernelStatus, setKernelStatus] = useState<KernelStatus>('offline');
   const [kernelMessage, setKernelMessage] = useState('');
   const [kernelVersion, setKernelVersion] = useState('');
+  const [cellDurations, setCellDurations] = useState<Record<number, number>>({});
   const containerRef = useRef<HTMLDivElement>(null);
   const notebookPort = settings.companionPort;
   const canExecute = kernelStatus === 'idle';
@@ -168,6 +177,7 @@ export default function NotebookViewer({ tab, settings }: Props) {
       const parsed = parseNotebook(tab.text ?? '');
       setNotebook(parsed);
       setParseError('');
+      setCellDurations({});
     } catch (reason) {
       setNotebook(null);
       setParseError(reason instanceof Error ? reason.message : 'Notebook JSON 解析失败');
@@ -255,13 +265,14 @@ export default function NotebookViewer({ tab, settings }: Props) {
     });
   }
 
-  async function runCell(index: number): Promise<boolean> {
-    const cell = notebook?.cells[index];
-    if (!cell || cell.cell_type !== 'code' || kernelStatus !== 'idle') return false;
+  async function executeCell(index: number, cell: NotebookCell): Promise<boolean> {
     setKernelStatus('busy');
     setKernelMessage(`正在运行代码单元 ${index + 1}…`);
+    const startedAt = performance.now();
     try {
       const result = await executeKernelCode(notebookPort, cell.source);
+      const elapsed = Math.max(0, performance.now() - startedAt);
+      setCellDurations((current) => ({ ...current, [index]: elapsed }));
       if (!result.ok) {
         setKernelStatus('idle');
         setKernelMessage('');
@@ -282,46 +293,20 @@ export default function NotebookViewer({ tab, settings }: Props) {
       setKernelMessage(reason instanceof Error ? reason.message : '内核执行失败');
       return false;
     }
+  }
+
+  async function runCell(index: number): Promise<boolean> {
+    const cell = notebook?.cells[index];
+    if (!cell || cell.cell_type !== 'code' || kernelStatus !== 'idle') return false;
+    return executeCell(index, cell);
   }
 
   async function runAllCells(): Promise<void> {
     if (!notebook || !canExecute) return;
     for (let index = 0; index < notebook.cells.length; index += 1) {
       if (notebook.cells[index].cell_type !== 'code' || notebook.cells[index].source.trim() === '') continue;
-      // runCell switches through busy→idle; read latest notebook through a fresh closure.
-      const ok = await runCellFromCurrent(index);
+      const ok = await executeCell(index, notebook.cells[index]);
       if (!ok) break;
-    }
-  }
-
-  async function runCellFromCurrent(index: number): Promise<boolean> {
-    // React state updates are asynchronous; keep a dedicated serial loop that
-    // reads the editable notebook snapshot via a local ref-like getter.
-    const cell = notebook?.cells[index];
-    if (!cell || cell.cell_type !== 'code') return true;
-    setKernelStatus('busy');
-    setKernelMessage(`正在运行代码单元 ${index + 1}…`);
-    try {
-      const result = await executeKernelCode(notebookPort, cell.source);
-      if (!result.ok) {
-        updateCell(index, {
-          outputs: [{ output_type: 'error', ename: 'ExecutionError', evalue: result.error ?? '执行失败', traceback: [result.error ?? '执行失败'] }],
-        });
-        setKernelStatus('idle');
-        setKernelMessage('');
-        return false;
-      }
-      updateCell(index, {
-        outputs: result.outputs ?? [],
-        execution_count: result.execution_count ?? cell.execution_count ?? null,
-      });
-      setKernelStatus('idle');
-      setKernelMessage('');
-      return true;
-    } catch (reason) {
-      setKernelStatus('offline');
-      setKernelMessage(reason instanceof Error ? reason.message : '内核执行失败');
-      return false;
     }
   }
 
@@ -375,10 +360,20 @@ export default function NotebookViewer({ tab, settings }: Props) {
           {kernelStatus === 'offline' && (
             <button className="btn btn-primary btn-sm" onClick={() => void connectKernel()}><PlugZap size={14} /> 连接内核</button>
           )}
-          {kernelStatus === 'idle' && (
+          {(kernelStatus === 'idle' || kernelStatus === 'busy') && (
             <>
-              <button className="btn btn-primary btn-sm" onClick={() => void runAllCells()} disabled={codeCount === 0}><Play size={14} /> 全部运行</button>
-              <button className="toolbar-chip" onClick={() => void disconnectKernel()}><Square size={12} /> 关闭内核</button>
+              <button
+                className="btn btn-primary btn-sm"
+                onClick={() => void runAllCells()}
+                disabled={kernelStatus !== 'idle' || codeCount === 0}
+                title={kernelStatus === 'busy' ? '内核正在运行，当前无法再次全部运行' : '依次运行所有代码单元'}
+              ><Play size={14} /> 全部运行</button>
+              <button
+                className="toolbar-chip"
+                onClick={() => void disconnectKernel()}
+                disabled={kernelStatus === 'busy'}
+                title={kernelStatus === 'busy' ? '等待当前代码运行结束或内核恢复后可关闭' : '关闭 IPython 内核'}
+              ><Square size={12} /> 关闭内核</button>
             </>
           )}
           {(kernelStatus === 'offline' || kernelStatus === 'idle') && kernelStatus === 'offline' && (
@@ -386,11 +381,14 @@ export default function NotebookViewer({ tab, settings }: Props) {
           )}
         </div>
       </div>
-      {kernelStatus !== 'idle' && kernelMessage && (
-        <div className={`notebook-kernel-banner notebook-kernel-${kernelStatus}`}>
+      {/* Only persistent offline guidance occupies layout. Starting/busy
+          messages live in the fixed-width status pill and its tooltip so
+          running a cell never inserts/removes a banner above the document. */}
+      {kernelStatus === 'offline' && kernelMessage && (
+        <div className="notebook-kernel-banner notebook-kernel-offline">
           <Cpu size={14} />
-          <span>{kernelStatus === 'offline' ? kernelMessage : kernelMessage}</span>
-          {kernelStatus === 'offline' && <span className="notebook-kernel-hint">{kernelHint}</span>}
+          <span>{kernelMessage}</span>
+          <span className="notebook-kernel-hint">{kernelHint}</span>
         </div>
       )}
       <div className="notebook-scroll">
@@ -405,7 +403,17 @@ export default function NotebookViewer({ tab, settings }: Props) {
             return (
               <div key={index} className="notebook-cell">
                 <div className="notebook-cell-gutter">
-                  <span className="notebook-prompt">[{cell.execution_count ?? ' '}]</span>
+                  <div className="notebook-prompt-row">
+                    <span className="notebook-prompt">[{cell.execution_count ?? ' '}]</span>
+                    {cellDurations[index] !== undefined && (
+                      <span
+                        className="notebook-duration"
+                        title={`本单元执行耗时（含与内核通信）：${formatDuration(cellDurations[index])}`}
+                      >
+                        {formatDuration(cellDurations[index])}
+                      </span>
+                    )}
+                  </div>
                   <button
                     className="notebook-run-button"
                     title={canExecute ? '把此单元发送到本机 IPython 内核运行' : kernelStatus === 'offline' ? '需要先连接 Companion 内核' : '内核正忙'}

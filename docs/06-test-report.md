@@ -1,4 +1,4 @@
-# Folio Desk 测试报告（v0.1.0 基线 + v0.2.0 增补 + v0.2.1 hotfix）
+# Folio Desk 测试报告（v0.1.0 基线 + v0.2.0 增补 + v0.2.1 hotfix + v0.2.2 Notebook polish）
 
 > 测试日期：2026-12-30（Asia/Shanghai）  
 > 被测构建：`dist/`（Vite 7.3.8 生产构建）  
@@ -8,6 +8,8 @@
 > **v0.2.0 更新（2026-12-30 晚）**：§1–§5 保留 v0.1.0 基线记录；本次新增 §6，为当前最终状态（版本 0.2.0，Vitest 34、Rust 7、E2E 8、Companion API 与 PDF 懒渲染验证）。发布包已改为 `release/folio-desk-0.2.0.zip`（旧 0.1.0 包已删除）。请以 §6 和 `07-v0.2.0-release-notes.md` 为准。
 
 > **v0.2.1 更新（2026-12-30 晚第二版）**：修复中文 Windows 上 Companion 的 UTF-8 管道错误（`stream did not contain valid UTF-8`）。当前发布包为 `release/folio-desk-0.2.1.zip`；当前状态请看 §7 与 [08-v0.2.1-hotfix.md](08-v0.2.1-hotfix.md)。§6 的 0.2.0 记录保留为历史基线（其中 E2E 的 ASCII 输出没有覆盖中文编码，是遗漏点）。
+
+> **v0.2.2 更新（2026-12-30）**：Notebook 运行代码时不再出现/消失顶部提示条造成布局抖动，左侧 gutter 默认显示每单元耗时。扩展版本 0.2.2，Companion 仍为 0.2.1。当前最终状态见 §8 与 [09-v0.2.2-notebook-timing.md](09-v0.2.2-notebook-timing.md)；发布包改为 `release/folio-desk-0.2.2.zip`。
 
 ## 1. 自动测试结果
 
@@ -207,3 +209,29 @@ CUA 在本会话报告的 `systemInput=false`，不允许跨窗口合成系统�
 
 - 包与 manifest 0.2.1；Companion exe 376,320 字节；旧 0.2.0 发布包删除；新发布包 `release/folio-desk-0.2.1.zip`（5.41 MB），SHA-256 `ba026a41742068dcc229d5ac151f31e6daa28b1a29c54ceeca193d7059513b23`。
 - 修复根因、升级步骤、用户可操作的验证见 [08-v0.2.1-hotfix.md](08-v0.2.1-hotfix.md)。
+
+## 8. v0.2.2 Notebook 运行稳定性与耗时显示（2026-12-30 第三版）
+
+### 8.1 修改点
+
+- `NotebookViewer` 顶部提示条只在持久 `offline` 状态渲染；`starting`/`busy`/`stopping` 只更新固定宽度状态 pill/tooltip，不再插入或移除文档上方的 flex 行。
+- `busy` 期间保留“全部运行”和“关闭内核”按钮但禁用，工具栏高度/宽度不再因按钮出现消失而改变；`.kernel-pill` 增加 `min-width:250px; justify-content:center`（窄屏 220px）。
+- 新增 `cellDurations` 状态，`executeCell()` 使用 `performance.now()` 包裹 `executeKernelCode`；单条/全部运行都记录，gutter 用 `[n] 412 ms` 同行显示；格式 `ms` / `s` / `m s`；重开、切换文件后重置，不写入 ipynb。
+- 示例 Notebook 最后单元加入 `import time; time.sleep(0.35)`，便于看到耗时并让自动化捕获 busy 状态；同时继续使用中文/emoji 输出回归。
+
+### 8.2 自动化结果
+
+- `npm run build`：通过（dist manifest 0.2.2）。
+- Vitest：34 passed（4 files）。
+- Playwright E2E：**8 passed**（Edge 159，约 52.7s；同样使用 17322 测试 Companion，用户 17321 的 Companion/内核保持运行）。
+- `notebook.spec.ts` 新增/保持的断言：
+  - 点击运行后状态 pill 进入 `.kernel-busy`，此时 `.notebook-kernel-banner` 数量为 0；
+  - `.notebook-scroll` 顶部坐标、最后一个 `.notebook-cell` 顶部坐标、`.notebook-toolbar` 高度在运行前/运行时/完成后三组测量的差值均 ≤0.5px；
+  - 运行完成后最后一个单元出现 `.notebook-duration`，文本匹配 `/^(?:\d+(?:\.\d+)? (?:ms|s)|\d+m \d+\.\ds)$/`；
+  - 关闭再打开 Notebook 后 `.notebook-duration` 数量为 0（不持久化）；
+  - `Companion 0.2.1`、中文输入/输出、原始 stdout 噪声、离线阅读、自动连接等既有断言继续通过。
+
+### 8.3 版本/交付
+
+- 扩展版本 0.2.2；Companion 0.2.1（exe 未变，无需重启）；旧 0.2.1 zip 删除，新发布包 `release/folio-desk-0.2.2.zip`（5.41 MB），SHA-256 `2ee7f3da7c91679dfb4d5d48c595f9b94eb5eb7ceee5d001e312e971eea144f0`。
+- 升级与限制见 [09-v0.2.2-notebook-timing.md](09-v0.2.2-notebook-timing.md)；本轮未增加历史耗时统计、性能剖析或取消运行按钮。

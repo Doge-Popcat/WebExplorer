@@ -99,11 +99,32 @@ test('Notebook: offline reading, automatic IPython kernel start via Rust compani
     expect(unicodePayload.outputs?.some((item) => item.output_type === 'execute_result' && item.data?.['text/plain'] === "'中文结果'")).toBe(true);
     const runButtons = page.locator('.notebook-run-button');
     await expect(runButtons).toHaveCount(2);
+    const lastCell = page.locator('.notebook-cell').last();
+    const lastOutputs = lastCell.locator('.notebook-outputs');
+    await expect(lastCell.locator('.notebook-duration')).toHaveCount(0);
+    const scrollTopBefore = await page.locator('.notebook-scroll').evaluate((el) => el.getBoundingClientRect().top);
+    const cellTopBefore = await lastCell.evaluate((el) => el.getBoundingClientRect().top);
+    const toolbarHeightBefore = await page.locator('.notebook-toolbar').evaluate((el) => el.getBoundingClientRect().height);
     await runButtons.nth(1).click();
-    const lastOutputs = page.locator('.notebook-cell').last().locator('.notebook-outputs');
+    // The demo's last cell sleeps 350 ms, leaving enough time to observe the
+    // busy state. No banner may be inserted above the scrolling document.
+    await expect(page.locator('.kernel-pill')).toHaveClass(/kernel-busy/, { timeout: 2000 });
+    await expect(page.locator('.notebook-kernel-banner')).toHaveCount(0);
+    const scrollTopDuring = await page.locator('.notebook-scroll').evaluate((el) => el.getBoundingClientRect().top);
+    const cellTopDuring = await lastCell.evaluate((el) => el.getBoundingClientRect().top);
+    const toolbarHeightDuring = await page.locator('.notebook-toolbar').evaluate((el) => el.getBoundingClientRect().height);
+    expect(Math.abs(scrollTopDuring - scrollTopBefore)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(cellTopDuring - cellTopBefore)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(toolbarHeightDuring - toolbarHeightBefore)).toBeLessThanOrEqual(0.5);
     await expect(lastOutputs).toContainText('IPython kernel says hello, Folio Desk!', { timeout: 35_000 });
     await expect(lastOutputs).toContainText('中文输入输出正常 ✅');
-    await expect(page.locator('.notebook-cell').last().locator('.notebook-plain-output')).toHaveText('[0, 1, 4, 9, 16, 25]');
+    await expect(lastCell.locator('.notebook-plain-output')).toHaveText('[0, 1, 4, 9, 16, 25]');
+    await expect(page.locator('.kernel-pill')).toHaveClass(/kernel-idle/);
+    await expect(lastCell.locator('.notebook-duration')).toHaveText(/^(?:\d+(?:\.\d+)? (?:ms|s)|\d+m \d+\.\ds)$/);
+    const scrollTopAfter = await page.locator('.notebook-scroll').evaluate((el) => el.getBoundingClientRect().top);
+    const cellTopAfter = await lastCell.evaluate((el) => el.getBoundingClientRect().top);
+    expect(Math.abs(scrollTopAfter - scrollTopBefore)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(cellTopAfter - cellTopBefore)).toBeLessThanOrEqual(0.5);
 
     // Close and reopen with companion already running: automatic kernel start is tested.
     await page.locator('.tab.is-active .tab-close').click();
@@ -113,6 +134,8 @@ test('Notebook: offline reading, automatic IPython kernel start via Rust compani
     await expect(page.locator('.kernel-pill')).toContainText('IPython 内核空闲', { timeout: 35_000 });
     // The saved outputs are still shown after reopening (ephemeral kernel outputs are not saved back).
     await expect(page.locator('.notebook-stream').first()).toContainText('Hello from the saved notebook output!');
+    // Per-run timing is ephemeral like the outputs: it does not survive reopening.
+    await expect(page.locator('.notebook-duration')).toHaveCount(0);
 
     await page.locator('.notebook-kernel-actions button', { hasText: '关闭内核' }).click();
     await expect(page.locator('.kernel-pill')).toContainText('内核未连接', { timeout: 15_000 });

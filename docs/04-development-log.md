@@ -138,3 +138,21 @@ release/folio-desk-0.2.0.zip (+ .sha256)
 
 ### 文档/交付
 - 新增 `docs/08-v0.2.1-hotfix.md`；更新 README、06、07、04、01、companion/README；发布包改为 `release/folio-desk-0.2.1.zip`（旧 0.2.0 zip 删除）。
+
+## 2026-12-30 v0.2.2（Notebook 运行抖动与耗时显示）
+
+### 用户反馈
+- 在 ipynb 中运行代码时窗口因上方提示出现/消失而抖动；建议默认增加每条代码运行时间（类似 VS Code）。
+
+### 实施
+- `NotebookViewer`：顶部 banner 仅持久 `offline` 状态渲染；starting/busy/stopping 只更新固定宽度 kernel pill/tooltip；busy 时保留（禁用）“全部运行”“关闭内核”按钮保持工具栏布局；`.kernel-pill` 定宽居中（250px，窄屏 220px）。
+- `executeCell()` 用 `performance.now()` 计时并在 gutter `.notebook-prompt-row` 中显示 `.notebook-duration`；单条/全部运行共用；格式 ms / s / m s；不持久化、重开或重新解析后清空；耗时含内核通信墙钟时间。
+- CSS：gutter 75→86px（窄屏 62→76px）、新增 prompt-row/duration 样式。
+- demo notebook 最后一个单元加入 `time.sleep(0.35)`（并保留中文/emoji 输出）用于可见计时和稳定捕获 busy 状态。
+- 扩展版本 0.2.2（package/lock/manifest）；Companion 保持 0.2.1 无须重启/替换。发布包改为 `release/folio-desk-0.2.2.zip`，删除 0.2.1 zip。
+
+### 验证
+- Notebook E2E 新增：busy 时无 banner；运行前/中/后 `.notebook-scroll` 顶部、最后 cell 顶部、toolbar 高度差 ≤0.5px；完成后 duration 文本匹配；重开后 duration 数量 0。完整 E2E 8 passed（约 52.7s，使用 17322 测试 Companion，用户 17321 Companion/内核未触碰）；Vitest 34 passed。
+
+### 文档
+- 新增 `docs/09-v0.2.2-notebook-timing.md`；更新 README、06、01、04 与 companion README 索引；`docs/08` 标为历史版本。

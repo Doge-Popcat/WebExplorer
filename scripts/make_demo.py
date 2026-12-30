@@ -554,6 +554,8 @@ def make_notebook() -> None:
                 "metadata": {},
                 "outputs": [],
                 "source": [
+                    "import time\n",
+                    "time.sleep(0.35)  # 让执行计时可见\n",
                     "name = \"Folio Desk\"\n",
                     "squares = [i * i for i in range(6)]\n",
                     "print(f\"IPython kernel says hello, {name}! 中文输入输出正常 ✅\")\n",

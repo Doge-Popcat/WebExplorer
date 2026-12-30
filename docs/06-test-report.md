@@ -1,4 +1,4 @@
-# Folio Desk 测试报告（v0.1.0 基线 + v0.2.0 增补 + v0.2.1 hotfix + v0.2.2 Notebook polish + v0.2.3 math + v0.2.4 math padding + v0.2.5 math repair + v0.2.6 display math blank lines）
+# Folio Desk 测试报告（v0.1.0 基线 + v0.2.0 增补 + v0.2.1 hotfix + v0.2.2 Notebook polish + v0.2.3 math + v0.2.4 math padding + v0.2.5 math repair + v0.2.6 display math blank lines + v0.2.7 mathop operator）
 
 > 测试日期：2026-12-30（Asia/Shanghai）  
 > 被测构建：`dist/`（Vite 7.3.8 生产构建）  
@@ -18,6 +18,8 @@
 > **v0.2.5 更新（2026-12-30）**：修复“有些公式渲染错误”——KaTeX 对行内 display-only 环境（如 `\begin{align}`）和导出缺失结尾括号的公式报错后显示红色原文。现在仅当原公式失败时自动重试 inline 环境安全化（align→aligned 等）、补齐尾随括号，再退 display mode；正常公式路径不变。扩展版本 0.2.5，Companion 仍 0.2.1。当前最终状态见 §11 与 [12-v0.2.5-math-repair.md](12-v0.2.5-math-repair.md)。
 
 > **v0.2.6 更新（2026-12-30）**：修复跨空行 `$$...$$` 块公式不渲染——pulldown-cmark 的数学识别在段落内，`$$` 后或公式中间有空行会结束段落，导致黑色原文与 `$$` 直接显示。现在 `normalizeDisplayMathBlocks` 在非代码区折叠 `$$` 内部的纯空白行；带空行的 display 积分块与 `aligned` 嵌套 `equation` 例子通过测试/修复。扩展 0.2.6，Companion 仍 0.2.1；最终状态见 §12 与 [13-v0.2.6-display-math-blank-lines.md](13-v0.2.6-display-math-blank-lines.md)。
+
+> **v0.2.7 更新（2026-12-30）**：用户提供原始公式 `$...\mathop \bigcup ...\Omega $`。v0.2.4 已能处理尾部空格，但 KaTeX 0.19.5 不接受 \mathop 的裸运算符参数（`Got function '\bigcup' with no arguments as argument to '\mathop'`）。现在 fallback 候选会把 \mathop 后单个裸 token 包裹为 `\mathop{\bigcup}`。扩展 0.2.7，Companion 仍 0.2.1；最终状态见 §13 与 [14-v0.2.7-mathop-operator.md](14-v0.2.7-mathop-operator.md)。
 
 ## 1. 自动测试结果
 
@@ -339,3 +341,27 @@ CUA 在本会话报告的 `systemInput=false`，不允许跨窗口合成系统�
 - 扩展 manifest/dist **0.2.6**；Companion 仍 0.2.1；旧 0.2.5 zip 删除；新发布包 `release/folio-desk-0.2.6.zip`（6.34 MB），SHA-256 `72c3aa34949f76c10635085254d5a9526010de1e32ebba0d1968c1af8c202afd`。
 - Vitest **51 passed / 6 files**；Rust 8 passed（未改 Rust）；Playwright E2E **8 passed**（约 52.6s，Edge 159；17322 测试 Companion，默认 17321 保持运行）。
 - 说明与升级步骤见 [13-v0.2.6-display-math-blank-lines.md](13-v0.2.6-display-math-blank-lines.md)。
+
+## 13. v0.2.7 裸 `\mathop` 运算符修复（2026-12-30 第八版）
+
+### 13.1 精确复现（用户原始文本）
+
+```latex
+${{A}_{i}}\bigcap {{A}_{j}}=\varnothing, i\ne j ,\underset{i=1}{\overset{n}{\mathop \bigcup }}\,=\Omega $
+```
+
+- v0.2.4 的 trim 能消除 `$` 前空格，WASM 探针确认变 `math-inline`；
+- KaTeX 0.19.5 对 `\mathop \bigcup` 报错：`Got function '\bigcup' with no arguments as argument to '\mathop'`；
+- v0.2.5 的候选未覆盖这一命令形态，因此仍红。
+
+### 13.2 修复/测试
+
+- `mathRepair.ts` 在 `repairEnvironments` 中加入正则，对 `\mathop` 后可选空白、非 `{` 的单个 token（`\命令` 或单字符）包裹为 `\mathop{token}`；已加 braces 的 `\mathop{...}` 不变。只作为非原始候选，正常公式不受影响。
+- `mathRepair.test.ts` 增加用户原式测试（共 8）：结果非空、repaired、仍 displayMode=false、包含 `\mathop{\bigcup}`、HTML 无 `#cc0000`。
+- `markdown-lab.md` 加入用户原式（保留末尾空格），E2E inline 渲染数 5→**6**，`.math-repaired` 1→**2**（align + mathop），其余断言保持。
+
+### 13.3 自动结果/交付
+
+- 扩展 manifest/dist **0.2.7**；Companion 0.2.1 未改；旧 0.2.6 zip 删除；新发布包 `release/folio-desk-0.2.7.zip`（6.34 MB），SHA-256 `d4ad16214eb4d6b6b90702b85cc3c652eee0a80264c4f2ea1fd60036b7e87164`。
+- Vitest **52 passed / 6 files**；Rust 8 passed（未改）；Playwright E2E **8 passed**（约 52.8s，17322 测试 Companion，默认 17321 保持运行）。
+- 说明见 [14-v0.2.7-mathop-operator.md](14-v0.2.7-mathop-operator.md)。

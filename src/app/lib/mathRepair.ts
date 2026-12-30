@@ -38,6 +38,14 @@ function repairEnvironments(tex: string, displayMode: boolean): string {
   result = result
     .replace(/\\begin\{(?:equation\*?|displaymath)\}/g, '')
     .replace(/\\end\{(?:equation\*?|displaymath)\}/g, '');
+  // KaTeX rejects a bare operator as \mathop's argument:
+  // `\mathop \bigcup` → "Got function '\bigcup' with no arguments as argument
+  // to '\mathop'". Wrap the single operator token in braces. Already-braced
+  // forms (`\mathop{\bigcup}`) are untouched by the (?!\{) guard.
+  result = result.replace(
+    /\\mathop(?![A-Za-z])(\s*)(?!\{)(\\(?:[A-Za-z]+|.)|[^\s{}])/g,
+    (_match, _spaces: string, operator: string) => `\\mathop{${operator}}`,
+  );
   return result;
 }
 

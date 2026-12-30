@@ -69,6 +69,16 @@ a^2+b^2=c^2
     expect(result?.attempt.tex.endsWith('\\Omega}')).toBe(true);
   });
 
+  it('wraps a bare operator after \\mathop (the reported formula)', () => {
+    const latex = String.raw`{{A}_{i}}\bigcap {{A}_{j}}=\varnothing, i\ne j ,\underset{i=1}{\overset{n}{\mathop \bigcup }}\,=\Omega`;
+    const result = firstRender(latex);
+    expect(result).not.toBeNull();
+    expect(result?.attempt.repaired).toBe(true);
+    expect(result?.attempt.displayMode).toBe(false);
+    expect(result?.attempt.tex).toContain('\\mathop{\\bigcup}');
+    expect(result?.html).not.toContain('#cc0000');
+  });
+
   it('does not treat escaped braces as open groups', () => {
     const result = firstRender(String.raw`\left\{ x \right\}`);
     expect(result).not.toBeNull();

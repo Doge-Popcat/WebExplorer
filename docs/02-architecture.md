@@ -296,3 +296,7 @@ type OpenTab = {
 ### 14.3 v0.2.6 增补：display math 跨空行
 
 - pulldown-cmark 数学在段落内解析，`$$` 块内的空行会断段导致 `$$` 原样显示。`tex.ts` 新增 `normalizeDisplayMathBlocks`：在 transformOutsideCode 的 plain 段内，按顺序配对未转义 `$$...$$`，将纯空白行序列折叠为单换行；其余字符不变。顺序 `convertBackslashDelimiters` → `trimDollarMathPadding` → `normalizeDisplayMathBlocks`。无空行公式与 inline 数学不受影响。demo 积分块增加空行回归；`tex.test.ts` 10 tests、`mathRepair.test.ts` 7 tests（含 aligned 嵌 equation），Vitest 51；E2E 8 通过（`13-v0.2.6-display-math-blank-lines.md`）。
+
+### 14.4 v0.2.7 增补：裸 `\mathop` 运算符
+
+- 用户公式 `...\mathop \bigcup }\,=\Omega $`；v0.2.4 trim 已识别为 inline math，但 KaTeX 0.19.5 报 `Got function '\bigcup' with no arguments as argument to '\mathop'`。`mathRepair.ts` fallback 候选在 `repairEnvironments` 末尾用正则把 `\mathop` 后可选空白、非 `{` 的单个 token（命令/单字符）包成 `\mathop{token}`；`\mathop{...}` 不变。新增用户原式 unit test（mathRepair 8 tests）与 demo/E2E 示例（inline 6、math-repaired 2）；Vitest 52、E2E 8 通过（`14-v0.2.7-mathop-operator.md`）。

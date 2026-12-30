@@ -13,11 +13,11 @@ test('demo workspace: welcome, Markdown, links, Rust highlighting and code editi
     await page.locator('.markdown-body a', { hasText: 'Markdown 功能展示' }).click();
     await expect(page.locator('.markdown-body h1')).toHaveText('Markdown 实验室');
     // LaTeX math: $...$, $$...$$, \(...\) and \[...\] all become KaTeX output.
-    await expect(page.locator('.markdown-body .math.math-inline.math-rendered')).toHaveCount(5);
+    await expect(page.locator('.markdown-body .math.math-inline.math-rendered')).toHaveCount(6);
     await expect(page.locator('.markdown-body .math.math-display.math-rendered')).toHaveCount(2);
     await expect(page.locator('.markdown-body .katex-display')).toHaveCount(2);
     await expect(page.locator('.markdown-body .katex-error')).toHaveCount(0);
-    await expect(page.locator('.markdown-body .math.math-repaired')).toHaveCount(1);
+    await expect(page.locator('.markdown-body .math.math-repaired')).toHaveCount(2);
     await expect(page.locator('.markdown-body .math-error')).toHaveCount(0);
     await expect(page.locator('.markdown-body .katex [style*="#cc0000"]')).toHaveCount(0);
     await expect(page.locator('.markdown-body code', { hasText: '$x$' })).toHaveCount(1);

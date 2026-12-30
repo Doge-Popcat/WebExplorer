@@ -16,6 +16,8 @@ Markdown 由 **Rust / WebAssembly** 引擎（`pulldown-cmark` + `ammonia`）渲�
 
 行内公式里的对齐环境也会自动转换为 KaTeX 可渲染的形式：$\left\{ \begin{align} & x=\varphi (t) \\ & y=\psi (t) \\ \end{align} \right.$。
 
+裸 `\mathop` 运算符与尾部空格的导出公式：${{A}_{i}}\bigcap {{A}_{j}}=\varnothing, i\ne j ,\underset{i=1}{\overset{n}{\mathop \bigcup }}\,=\Omega $。
+
 $$
 
 \int_0^1 x^2 \, dx = \frac{1}{3}

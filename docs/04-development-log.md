@@ -243,3 +243,22 @@ release/folio-desk-0.2.0.zip (+ .sha256)
 
 ### 文档
 - 新增 `docs/13-v0.2.6-display-math-blank-lines.md`；更新 README、06、01、04、12、02、companion README 索引。
+
+## 2026-12-30 v0.2.7（裸 `\mathop \bigcup` 运算符修复）
+
+### 用户反馈/原始公式
+- 用户提供原文：`${{A}_{i}}\bigcap {{A}_{j}}=\varnothing, i\ne j ,\underset{i=1}{\overset{n}{\mathop \bigcup }}\,=\Omega $`。v0.2.6 仍显示红色原文。
+
+### 根因
+- v0.2.4 trim 后已被 pulldown 识别为 math；KaTeX 报 `Got function '\bigcup' with no arguments as argument to '\mathop'`，因为 `\mathop \bigcup` 参数没加 braces。v0.2.5 的候选只覆盖 environments/equation/缺括号，未覆盖此命令。
+
+### 实施
+- `mathRepair.ts` 的 `repairEnvironments` 增加 regex：`\mathop` + 可选空白 + 非 `{` 的单个 token（command 或字符）→ `\mathop{token}`；已加 braces 不变。只是 fallback 候选，不改原始有效公式。
+- `mathRepair.test.ts` 新增用户原式 test（共 8）；demo `markdown-lab.md` 加入原式（含尾随空格）；E2E inline 6、math-repaired=2；其余断言保持。
+- 扩展版本 0.2.7（package/lock/manifest）；Companion 0.2.1 未改；旧 0.2.6 zip 删除，发布包改 `release/folio-desk-0.2.7.zip`。
+
+### 验证
+- Vitest **52 passed / 6 files**；Rust 8 passed；Playwright full E2E **8 passed**（约 52.8s，17322 测试 Companion，默认 17321 保持运行）。Markdown E2E 重点：inline 6（align + mathop 公式各 repaired）、display 2、math-error=0、无 #cc0000、无 katex-error、代码内不渲染。
+
+### 文档
+- 新增 `docs/14-v0.2.7-mathop-operator.md`；更新 README、06、01、04、13、02、companion README 索引。

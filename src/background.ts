@@ -36,7 +36,41 @@ async function openOnBoot(): Promise<void> {
   }
 }
 
-chrome.runtime.onInstalled.addListener(() => {
+async function reloadExistingOnUpdate(): Promise<boolean> {
+  const url = chrome.runtime.getURL(APP_PAGE);
+  try {
+    const contexts = await chrome.runtime.getContexts({
+      contextTypes: [chrome.runtime.ContextType.TAB],
+      documentUrls: [url],
+    });
+    let reloaded = false;
+    for (const context of contexts) {
+      if (context.tabId === chrome.tabs.TAB_ID_NONE) continue;
+      try {
+        await chrome.tabs.reload(context.tabId);
+        reloaded = true;
+      } catch {
+        // A tab that is already gone is not an error for the update path.
+      }
+    }
+    return reloaded;
+  } catch {
+    return false;
+  }
+}
+
+chrome.runtime.onInstalled.addListener((details) => {
+  if (details.reason === 'update') {
+    // After reloading an unpacked extension an old app tab would keep running
+    // the previous bundle (or become orphaned). Refresh it so the user never
+    // tests a stale version by accident. If no tab exists, follow auto-open.
+    void (async () => {
+      const reloaded = await reloadExistingOnUpdate();
+      if (reloaded) return;
+      await openOnBoot();
+    })();
+    return;
+  }
   void openOnBoot();
 });
 

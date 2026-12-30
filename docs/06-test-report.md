@@ -1,9 +1,11 @@
-# Folio Desk v0.1.0 测试报告
+# Folio Desk 测试报告（v0.1.0 基线 + v0.2.0 增补）
 
 > 测试日期：2026-12-30（Asia/Shanghai）  
 > 被测构建：`dist/`（Vite 7.3.8 生产构建）  
 > 浏览器：Microsoft Edge 159.0.4402.78（Chromium）  
 > 原生产物：`release/folio-desk-0.1.0.zip`
+
+> **v0.2.0 更新（2026-12-30 晚）**：§1–§5 保留 v0.1.0 基线记录；本次新增 §6，为当前最终状态（版本 0.2.0，Vitest 34、Rust 7、E2E 8、Companion API 与 PDF 懒渲染验证）。发布包已改为 `release/folio-desk-0.2.0.zip`（旧 0.1.0 包已删除）。请以 §6 和 `07-v0.2.0-release-notes.md` 为准。
 
 ## 1. 自动测试结果
 
@@ -136,3 +138,41 @@ CUA 在本会话报告的 `systemInput=false`，不允许跨窗口合成系统�
 ## 5. 结论
 
 当前 v0.1.0 可作为“本地文件工作台”日常试用版：真实本机目录浏览/编辑/保存/重命名/删除已验证；Markdown/HTML/图片/MP4 与 Office 基础编辑的自动化与可视化路径均通过；没有常驻端口服务；设置取消语义正确；内存占用在低基线且按需加载。需要强调的限制主要是 PotPlayer/ffmpeg 自动调用与 Office 高保真，这些已在 README、使用指南与架构路线图中明确。
+
+## 6. v0.2.0 增补测试记录
+
+### 6.1 自动测试
+
+| 检查 | 结果 |
+|---|---|
+| `npm run build`（tsc --noEmit + vite build） | 通过；生成 PdfViewer/NotebookViewer 独立 chunk，public/pdf 本地资源 |
+| Rust `cargo test`（npm run build:wasm） | 7 passed |
+| Vitest | **34 passed / 4 files**（fileKinds 新增 pdf/notebook 路由；settings 新增 Companion 端口校验与 notebookAutoStartKernel） |
+| Playwright E2E | **8 passed**（1 worker，最终复跑约 53.1s，Edge 159，独立 profile） |
+| Companion 直接 API | health 200、kernel/start 200（首次约 3.3s）、execute 成功 stdout+结果、execute 错误 traceback、stop 后 kernelRunning=false、恶意 Origin 403 |
+
+新增/改动 E2E：
+
+1. 原有 5 个场景全部回归通过（`enterDemo()` 适配为进入全屏 Explorer 后默认双击 README 进入编辑器布局，以保留旧场景的侧栏断言；全屏模式用 `enterDemo(page,false)`）。其中干净标签关闭与脏标签关闭各有一处改用**中键点击**验证：干净标签直接关闭、脏标签先弹“保存/不保存/取消”。
+2. `v2-features.spec.ts` — **full-width Explorer**：欢迎进入示例后 `.sidebar` 数量为 0、全屏页存在、表头含修改日期/类型/大小、根 7 项；列头大小排序 aria-sort 升/降；双击 docs 进入后 3 项；搜索 guide 只剩 1 项并可清除；后退/前进/上一级；大图标视图 7 项再切回；Ctrl 多选 2 项 → 状态“已选择 2 个” → 删除按钮显示“(2)”；Ctrl+A 全选 7 项、Esc 清空；F2 打开重命名对话框（README.md 初值）并 Esc 取消；双击 guide.md 进入编辑器（侧栏出现、Markdown 标题“使用指南”）；顶栏“资源管理器”返回全屏；返回编辑标签；中键关闭最后一个干净标签返回全屏 Explorer。
+3. `v2-features.spec.ts` — **PDF**：打开示例 `docs/示例报告.pdf`，6 个 `.pdf-page`、默认每行 1 页（CSS grid 列数=1）；等待 900ms 后只有近视口的 1 个 `.pdf-page.is-near`，非近视口 canvas 不存在（仅一个 `.pdf-page canvas`），确认按需渲染；切 2 页 → CSS 列数=2 且第 2 页 canvas 宽>0；切 3 页 → 列数=3 且第 3 页 canvas 渲染；放大 → 缩放读数不是 100%；适应页宽 → 100%；输入 5 跳页 → 第 5 页 canvas 出现；footnote 显示共 6 页。过程中无应用错误。
+4. `notebook.spec.ts` — **Notebook + Companion**：未启动 Companion 时打开 `notebooks/演示.ipynb`：Markdown 标题由 Rust 渲染、已有 `stream` 输出“Hello from the saved notebook output!”、已有 `text/plain` 结果“42”可见、内核 pill “内核未连接”、banner 提示 `companion/folio-companion.exe`；测试子进程启动 Rust Companion 并轮询 health 成功后点击“连接内核”→ “IPython 内核空闲”；点击第二个代码单元“运行”→真实 ipykernel 输出 “IPython kernel says hello, Folio Desk!” 与 `[0, 1, 4, 9, 16, 25]`（35s 超时内）；关闭标签回到全屏 Explorer，再打开同一 Notebook → **无需点击自动启动**并显示“IPython 内核空闲”；关闭内核 → “内核未连接”；测试 finally 停止 Companion。仅忽略离线时预期的 `ERR_CONNECTION_REFUSED` 控制台网络日志；其余应用错误断言为空。
+
+### 6.2 Companion 安全与边界验证
+
+- 默认 config 只监听 `127.0.0.1:17321`；直接用 Node `fetch` 发送不匹配 Origin (`https://evil.example`) → HTTP 403 `origin is not allowed`。扩展发起 fetch 时浏览器可能省略 Origin → 服务器允许无 Origin；任何带非白名单 Origin 的网页请求仍 403。
+- 请求 `POST /api/kernel/stop` 后 `GET /api/health` 返回 `kernelRunning:false`；测试结束后 `Get-Process folio-companion` 无残留；内核由 worker shutdown 关闭。
+- exe 文件 367,616 字节；Rust 源码 `#![forbid(unsafe_code)]`；仅依赖 serde/serde_json（间接 11 个 crate）。
+- 未覆盖/限制：不安装服务/开机自启动；若 Python 或 jupyter_client/ipykernel 不在 PATH 对应环境，需改 `config.json` 的 `python`；内核工作目录不能自动设为 Notebook 所在真实文件夹（浏览器不提供绝对路径），默认 companion 目录，可用配置 workdir；关闭 Notebook 标签不会自动关内核（“关闭内核”/退出 Companion 才释放）；Notebook 运行输出不回写 ipynb；HTML 输出脚本在 sandbox 中禁用。
+
+### 6.3 桌面 CUA 验证（2026-12-30 晚，独立 profile 的可见 Edge 159）
+
+使用 Computer Use 对**自己新开的隔离 Edge 窗口**（未触碰用户自己的 Edge 窗口）逐项查看和点击，桌面会话未锁定：
+
+1. 欢迎页顶部品牌下与底部状态栏均可见 `v0.2.0`。
+2. 点击“进入示例工作区”→ 出现**全屏资源管理器**（无编辑器侧栏）：根 7 项、列头名称/修改日期/类型/大小、状态栏“7 个项目”。截图：[v020-full-explorer.png](screenshots/v020-full-explorer.png)。
+3. 双击 `docs` → 面包屑含 docs、3 项（示例报告.pdf / guide.md / markdown-lab.md）；双击 `示例报告.pdf` → PDF 页显示“第 1 页 / 共 6 页”，默认 1 页/行；点击“3 页”→ 同一屏看到 3 列×2 行、工具栏“每行 3 页”和缩放/旋转/跳页等按钮。截图：[v020-pdf-3-per-row.png](screenshots/v020-pdf-3-per-row.png)。
+4. 点顶栏“资源管理器”回到全屏 → 双击 `notebooks` → 双击 `演示.ipynb`：3.8 秒内出现 Notebook 阅读界面并自动启动 Companion；右上状态“IPython 内核空闲 · Companion 0.2.0”，显示已有输出 Hello…/42；点击第二个代码单元的“运行”后实际显示 `IPython kernel says hello, Folio Desk!` 与 `[0, 1, 4, 9, 16, 25]`，单元编号从空变为 `[1]`。截图：[v020-notebook-kernel.png](screenshots/v020-notebook-kernel.png)。
+5. 鼠标中键点击 `演示.ipynb` 标签 → 标签关闭并回到剩余的 PDF 标签（PDF 重新显示 1 页/行初始布局）。关闭自己的测试窗口，调用 Companion `/api/kernel/stop` 返回 200 `kernelRunning:false`，随后结束测试 Companion 进程；未留测试 Edge/Companion 进程。
+
+以上是真实可见 UI（Cua 截图展示窗口为 1442×1087 含浏览器 chrome）；没有使用用户已安装旧版的窗口。已知未做：超大 PDF/Notebook 压力测试、Office 高保真迁移、PotPlayer/ffmpeg 自动联动、真实物理拖动文件夹（v0.1.0 的 CDP 拖放+权限气泡流程已记录于 §2）。

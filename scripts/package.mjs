@@ -22,6 +22,20 @@ function addDirectory(directory, prefix) {
   }
 }
 addDirectory(dist, 'folio-desk');
+// The extension zip also carries the optional companion runtime (not loaded by
+// Edge) and the project README, so one download is enough for both pieces.
+for (const name of ['folio-companion.exe', 'config.json', 'kernel_worker.py', 'README.md']) {
+  const source = path.join(root, 'companion', name);
+  if (!fs.existsSync(source)) {
+    if (name === 'folio-companion.exe') {
+      console.warn('Companion executable missing; packaging extension only:', source);
+      continue;
+    }
+    throw new Error(`Missing companion file: ${source}`);
+  }
+  zip.file(`companion/${name}`, fs.readFileSync(source));
+}
+zip.file('README.md', fs.readFileSync(path.join(root, 'README.md')));
 const buffer = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE', compressionOptions: { level: 9 } });
 fs.writeFileSync(zipPath, buffer);
 const sha = crypto.createHash('sha256').update(buffer).digest('hex');

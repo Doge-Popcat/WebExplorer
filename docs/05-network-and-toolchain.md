@@ -36,6 +36,11 @@
 - `package-lock.json` 的 `resolved` 字段保留了 `registry.npmmirror.com` 镜像 URL（相同 tarball 路径、integrity 哈希）；`npm ci` 时如网络环境不同，可改回官方 registry 生成；这不影响已构建的 `dist/`。
 - 最终工具链：隔离 Rust 1.101.0（rustup 安装，`wasm32-unknown-unknown` 目标）、预编译 `wasm-bindgen 0.2.131`；`npm run build:wasm` 在本机通过 7 个 Rust 单测并产出约 1.10 MB WASM。构建时 `TMP/TEMP` 指向工程 `.tmp` 的规则也已写入 `scripts/run-tool.mjs` 与 `scripts/build-wasm.mjs`。
 
+## v0.2.0 新增依赖/构建
+
+- `pdfjs-dist 6.5.438` 通过官方 npm 正常安装（只新增该依赖，3 个 package）；PDF.js 的 CMap/字体/wasm 从官方 npm 包复制到 `public/pdf/`，未用第三方替代库。
+- Companion 使用 crates.io 的 `serde 1.0.230`、`serde_json 1.0.157` 等 11 个 crate，用工程内 Rust 1.101 工具链构建（`CARGO_TARGET_DIR=.cargo-target/companion`），Release exe 约 368 KB。无替换原方案，仍为安全 Rust。
+
 ## 库的选择说明
 
 - 没有因网络问题替换功能性库：React 19、Vite、CodeMirror 6、docx、docx-preview、ExcelJS、JSZip、highlight.js、Lucide、Playwright、vitest 等均为原计划的主流库。

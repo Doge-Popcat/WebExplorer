@@ -1,7 +1,7 @@
 {
   "name": "folio-desk",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Folio Desk — a local-first file workspace inside Microsoft Edge",
   "type": "module",
   "scripts": {
@@ -44,6 +44,7 @@
     "jszip": "^3.10.1",
     "lucide-react": "^0.468.0",
     "mammoth": "^1.11.0",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },

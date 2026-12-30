@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from 'react';
 import {
   Code2,
+  Cpu,
   DatabaseBackup,
   Eye,
   Monitor,
@@ -27,13 +28,14 @@ interface Props {
   onSave: (settings: Settings) => Promise<Settings | void>;
 }
 
-type SectionId = 'startup' | 'appearance' | 'editor' | 'render' | 'safety';
+type SectionId = 'startup' | 'appearance' | 'editor' | 'render' | 'companion' | 'safety';
 
 const SECTIONS: Array<{ id: SectionId; label: string; icon: ReactNode }> = [
   { id: 'startup', label: '启动', icon: <Rocket size={16} /> },
   { id: 'appearance', label: '外观', icon: <Palette size={16} /> },
   { id: 'editor', label: '编辑器', icon: <Code2 size={16} /> },
   { id: 'render', label: '渲染与媒体', icon: <Eye size={16} /> },
+  { id: 'companion', label: 'Notebook 内核', icon: <Cpu size={16} /> },
   { id: 'safety', label: '安全与交互', icon: <ShieldCheck size={16} /> },
 ];
 
@@ -275,6 +277,56 @@ export default function SettingsDialog({ settings, onClose, onSave }: Props) {
               <Toggle label="Markdown：代码块语法高亮" description="仅在文档包含带语言标注的代码围栏时加载 highlight.js。" checked={draft.markdownHighlight} onChange={(value) => update('markdownHighlight', value)} />
               <Toggle label="HTML：允许预览运行脚本" description="默认关闭。开启时预览在 Manifest V3 sandbox 页面中运行：独立 opaque origin，没有扩展 API 权限，但仍可执行该 HTML 的脚本。" checked={draft.htmlScripts} onChange={(value) => update('htmlScripts', value)} />
               <Toggle label="视频 / 音频自动播放" description="受浏览器自动播放策略限制；默认关闭，点击播放更可靠。" checked={draft.videoAutoplay} onChange={(value) => update('videoAutoplay', value)} />
+            </div>
+          )}
+          {section === 'companion' && (
+            <div className="settings-section">
+              <h3><Cpu size={17} /> Notebook 与本地 Companion</h3>
+              <p className="settings-intro">
+                Folio Desk 可以离线阅读 <code>.ipynb</code>。要运行代码单元，需要一个可选的本地伴随程序
+                <code> companion/folio-companion.exe</code>：它仅监听回环地址，并用安全 Rust 提供小型 HTTP API，
+                再启动本机 Python 中的真实 IPython 内核。浏览器插件只调用这个固定 API，不需要常驻端口服务。
+              </p>
+              <Toggle
+                label="打开 Notebook 时自动启动 IPython 内核"
+                description="开启后打开 .ipynb 会请求 Companion 启动 ipykernel；Companion 未运行时仅显示离线阅读与连接提示，不会影响阅读。"
+                checked={draft.notebookAutoStartKernel}
+                onChange={(value) => update('notebookAutoStartKernel', value)}
+              />
+              <div className="setting-row">
+                <label htmlFor={`${inputId}-companion-port`} className="setting-label">
+                  Companion 端口
+                  <div className="setting-desc">
+                    默认 17321，需与 <code>companion/config.json</code> 中的 <code>listen</code> 保持一致。
+                    修改后请同时更新两侧配置。
+                  </div>
+                </label>
+                <input
+                  id={`${inputId}-companion-port`}
+                  className="companion-port-input"
+                  type="number"
+                  min={1024}
+                  max={65535}
+                  value={draft.companionPort}
+                  onChange={(event) => update('companionPort', Number(event.target.value) || 17321)}
+                />
+              </div>
+              <div className="settings-tip">
+                <Cpu size={15} />
+                <span>
+                  使用方式：双击运行 <code>companion/folio-companion.exe</code>（保持窗口开启），重新打开 Notebook；
+                  插件会先请求 <code>/api/kernel/start</code>，随后在运行代码单元时调用 <code>/api/kernel/execute</code>。
+                  Companion 与 Notebook 的“关闭内核”按钮均可释放内核进程。它不会自动执行未点击的代码。
+                </span>
+              </div>
+              <div className="settings-tip">
+                <ShieldCheck size={15} />
+                <span>
+                  Companion 仅接受来自本 Folio Desk 扩展 ID 的请求并只监听 <code>127.0.0.1</code>；
+                  不开放远程访问。Python/内核工作目录由 <code>companion/config.json</code> 中的
+                  <code> python</code>、<code>workdir</code> 字段控制。
+                </span>
+              </div>
             </div>
           )}
           {section === 'safety' && (

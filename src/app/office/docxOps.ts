@@ -49,7 +49,7 @@ export async function convertDocxToHtml(bytes: ArrayBuffer): Promise<string> {
   return result.value;
 }
 
-type RunFlags = { bold?: boolean; italics?: boolean; strike?: boolean; code?: boolean };
+type RunFlags = { bold?: boolean; italics?: boolean; underline?: boolean; strike?: boolean; code?: boolean };
 type DocxTextRun = InstanceType<DocxModule['TextRun']>;
 type DocxParagraph = InstanceType<DocxModule['Paragraph']>;
 
@@ -62,6 +62,7 @@ function collectRuns(node: Node, flags: RunFlags, lib: DocxModule, output: DocxT
           text,
           bold: flags.bold || undefined,
           italics: flags.italics || undefined,
+          underline: flags.underline ? { type: lib.UnderlineType.SINGLE } : undefined,
           strike: flags.strike || undefined,
           font: flags.code ? 'Consolas' : undefined,
         }),
@@ -84,10 +85,12 @@ function collectRuns(node: Node, flags: RunFlags, lib: DocxModule, output: DocxT
   const next: RunFlags =
     tag === 'strong' || tag === 'b'
       ? { ...flags, bold: true }
-      : tag === 'em' || tag === 'i'
-        ? { ...flags, italics: true }
-        : tag === 's' || tag === 'del' || tag === 'strike'
-          ? { ...flags, strike: true }
+        : tag === 'em' || tag === 'i'
+          ? { ...flags, italics: true }
+          : tag === 'u' || tag === 'ins'
+            ? { ...flags, underline: true }
+          : tag === 's' || tag === 'del' || tag === 'strike'
+            ? { ...flags, strike: true }
           : tag === 'code'
             ? { ...flags, code: true }
             : flags;

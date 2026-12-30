@@ -7,6 +7,8 @@ export type FileKind =
   | 'image'
   | 'video'
   | 'audio'
+  | 'pdf'
+  | 'notebook'
   | 'text'
   | 'docx'
   | 'xlsx'
@@ -21,7 +23,7 @@ export const VIDEO_EXTENSIONS = new Set(['mp4', 'm4v', 'webm', 'ogv', 'mov', 'mk
 export const AUDIO_EXTENSIONS = new Set(['mp3', 'wav', 'ogg', 'oga', 'm4a', 'aac', 'flac', 'opus']);
 
 export const TEXT_EXTENSIONS = new Set([
-  'txt', 'text', 'log', 'csv', 'tsv', 'md', 'markdown', 'mdown', 'mkd', 'mkdn',
+  'txt', 'text', 'log', 'csv', 'tsv', 'md', 'markdown', 'mdown', 'mkd', 'mkdn', 'ipynb',
   'html', 'htm', 'xhtml', 'css', 'scss', 'less', 'styl',
   'js', 'mjs', 'cjs', 'jsx', 'ts', 'mts', 'cts', 'tsx', 'vue', 'svelte',
   'json', 'jsonc', 'json5', 'xml', 'xsd', 'xsl', 'svg', 'plist',
@@ -51,6 +53,8 @@ export function classifyFile(name: string): FileKind {
   if (ext === 'docx') return 'docx';
   if (ext === 'xlsx') return 'xlsx';
   if (ext === 'pptx') return 'pptx';
+  if (ext === 'pdf') return 'pdf';
+  if (ext === 'ipynb') return 'notebook';
   if (VIDEO_EXTENSIONS.has(ext)) return 'video';
   if (AUDIO_EXTENSIONS.has(ext)) return 'audio';
   if (TEXT_EXTENSIONS.has(ext)) return 'text';
@@ -62,7 +66,7 @@ export function defaultMode(kind: FileKind): ViewMode {
 }
 
 export function canToggleMode(kind: FileKind): boolean {
-  return ['markdown', 'html', 'svg', 'docx', 'xlsx', 'pptx'].includes(kind);
+  return ['markdown', 'html', 'svg', 'notebook', 'docx', 'xlsx', 'pptx'].includes(kind);
 }
 
 export function isMarkdownOrHtmlOrSvg(kind: FileKind): boolean {
@@ -86,7 +90,7 @@ export function languageKey(name: string): string {
   if (ext === 'tsx') return 'tsx';
   if (['html', 'htm', 'xhtml', 'vue', 'svelte'].includes(ext)) return 'html';
   if (['css', 'scss', 'less'].includes(ext)) return 'css';
-  if (['json', 'jsonc', 'json5'].includes(ext)) return 'json';
+  if (['json', 'jsonc', 'json5', 'ipynb'].includes(ext)) return 'json';
   if (['md', 'markdown', 'mdown', 'mkd', 'mkdn'].includes(ext)) return 'markdown';
   if (['py', 'pyw', 'pyi'].includes(ext)) return 'python';
   if (['xml', 'xsd', 'xsl', 'svg', 'plist', 'xhtml'].includes(ext)) return 'xml';
@@ -109,6 +113,8 @@ export function describeKind(kind: FileKind): string {
     image: '图片',
     video: '视频',
     audio: '音频',
+    pdf: 'PDF 文档',
+    notebook: 'Jupyter Notebook',
     text: '文本 / 代码',
     docx: 'Word 文档',
     xlsx: 'Excel 工作簿',

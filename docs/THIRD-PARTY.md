@@ -19,9 +19,11 @@ Folio Desk 是本地运行的浏览器扩展。它不加载远程 CDN 脚本；�
 | `exceljs` | 4.4.0 | MIT | XLSX 读取/写回 |
 | `jszip` | 3.10.2 | MIT（或 GPL-3.0-or-later，本项目按 MIT 使用） | ZIP/OOXML 与发布包 |
 | `highlight.js` | 11.13.0 | BSD-3-Clause | Markdown 代码块按需高亮 |
+| `pdfjs-dist`（PDF.js） | 6.5.438 | Apache-2.0 | 本地 PDF 阅读/渲染；worker 与 CMap、标准字体、wasm 资源随扩展打包（`public/pdf/` 保留原 LICENSE） |
+| `serde` / `serde_json`（Rust Companion） | 1.0.230 / 1.0.157 | MIT / Apache-2.0 | Companion 读取 `config.json`、HTTP JSON 编解码（Cargo.lock 锁定传递依赖） |
 | Playwright / `@playwright/test` | 1.66.1 | Apache-2.0 | 自动化 E2E 测试（不随扩展发布到用户浏览器权限中） |
 | Vitest | 4.1.12 | MIT | 单元测试（开发依赖） |
 
-示例视频 `public/demo/files/assets/花朵示例.mp4` 来自 MDN Interactive Examples 的 CC0 视频 `flower.mp4`，用于演示浏览器原生视频播放；示例 Markdown/图片/Office 文件由本仓库 `scripts/make_demo.py` 生成，或由脚本/内容原创。Pillow（Pillow License / HPND）与 python-docx、python-pptx、openpyxl 仅用于生成示例资产，不随扩展运行。
+示例视频 `public/demo/files/assets/花朵示例.mp4` 来自 MDN Interactive Examples 的 CC0 视频 `flower.mp4`，用于演示浏览器原生视频播放；示例 Markdown/图片/Office/PDF 报告/Notebook 文件由本仓库 `scripts/make_demo.py` 生成，或由脚本/内容原创。Pillow（Pillow License / HPND）与 python-docx、python-pptx、openpyxl 仅用于生成示例资产，不随扩展运行。可选 Companion 运行依赖用户本机 Python 的 `jupyter_client` / `ipykernel`（BSD 等开源许可，未随扩展打包；Companion 本身只是调用它）。
 
 完整传递依赖许可证见各包的 `node_modules/<name>/package.json` / LICENSE；`package-lock.json` 锁定解析版本。

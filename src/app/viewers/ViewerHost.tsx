@@ -10,6 +10,8 @@ const MediaViewer = lazy(() => import('./MediaViewer'));
 const DocxViewer = lazy(() => import('./DocxViewer'));
 const XlsxViewer = lazy(() => import('./XlsxViewer'));
 const PptxViewer = lazy(() => import('./PptxViewer'));
+const PdfViewer = lazy(() => import('./PdfViewer'));
+const NotebookViewer = lazy(() => import('./NotebookViewer'));
 const UnsupportedViewer = lazy(() => import('./UnsupportedViewer'));
 
 class ViewerErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
@@ -89,6 +91,14 @@ export default function ViewerHost({
         break;
       case 'text':
         viewer = <TextViewer tabId={tab.id} name={tab.name} value={tab.text ?? ''} settings={settings} resolvedTheme={resolvedTheme} onChange={onTextChange} />;
+        break;
+      case 'pdf':
+        viewer = <PdfViewer tab={tab} />;
+        break;
+      case 'notebook':
+        viewer = tab.mode === 'edit'
+          ? <TextViewer tabId={tab.id} name={tab.name} value={tab.text ?? ''} settings={settings} resolvedTheme={resolvedTheme} onChange={onTextChange} />
+          : <NotebookViewer tab={tab} settings={settings} />;
         break;
       case 'docx':
         viewer = <DocxViewer tab={tab} mode={tab.mode} onDraftChange={onDraftChange} />;

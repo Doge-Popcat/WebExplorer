@@ -20,6 +20,8 @@ export interface Settings {
   htmlScripts: boolean;
   videoAutoplay: boolean;
   confirmDelete: boolean;
+  companionPort: number;
+  notebookAutoStartKernel: boolean;
 }
 
 export const SETTINGS_KEY = 'settings';
@@ -43,6 +45,8 @@ export const DEFAULT_SETTINGS: Settings = {
   htmlScripts: false,
   videoAutoplay: false,
   confirmDelete: true,
+  companionPort: 17321,
+  notebookAutoStartKernel: true,
 };
 
 const THEMES: ThemeMode[] = ['system', 'light', 'dark'];
@@ -60,6 +64,7 @@ export function normalizeSettings(raw: unknown): Settings {
   const accent = source.accent as Accent;
   const fontSize = Number(source.editorFontSize);
   const tabSize = Number(source.tabSize);
+  const companionPort = Number(source.companionPort);
   return {
     version: 1,
     autoOpenOnStartup: bool('autoOpenOnStartup'),
@@ -82,6 +87,11 @@ export function normalizeSettings(raw: unknown): Settings {
     htmlScripts: bool('htmlScripts'),
     videoAutoplay: bool('videoAutoplay'),
     confirmDelete: bool('confirmDelete'),
+    companionPort:
+      Number.isInteger(companionPort) && companionPort >= 1024 && companionPort <= 65535
+        ? companionPort
+        : DEFAULT_SETTINGS.companionPort,
+    notebookAutoStartKernel: bool('notebookAutoStartKernel'),
   };
 }
 

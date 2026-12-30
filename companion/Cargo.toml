@@ -1,0 +1,16 @@
+[package]
+name = "folio-companion"
+version = "0.2.0"
+edition = "2024"
+description = "Small local-only API companion for Folio Desk (IPython kernel bridge)"
+license = "MIT"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

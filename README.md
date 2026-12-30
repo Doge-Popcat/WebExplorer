@@ -1,18 +1,19 @@
 # Folio Desk — 浏览器里的本地文件工作台
 
-> **WebExplorer** 项目的第一个可用版本（v0.1.0）。面向 Microsoft Edge 的 Manifest V3 扩展：拖入本机文件夹后，在一个标签页里浏览文件、编辑代码、渲染 Markdown、查看图片/视频，并基础编辑 Word、Excel、PowerPoint。所有文件处理均在本机浏览器内完成。
+> **WebExplorer / Folio Desk v0.2.0**。面向 Microsoft Edge 的 Manifest V3 扩展：拖入本机文件夹后，在独占全屏的资源管理器、代码/Markdown/PDF/Notebook 阅读器、图片/视频查看器与基础 Office 编辑器之间工作。文件处理在本机浏览器内完成；可选的本机 **Rust Companion** 在需要时提供真实 IPython 内核。
 
-![Folio Desk 在 Edge 中打开真实本机文件夹](docs/screenshots/desktop/01-local-workspace-opened.png)
+![Folio Desk v0.2.0 全屏文件资源管理器](docs/screenshots/v020-full-explorer.png)
 
 ## 立即使用
 
-1. 打开 Edge：`edge://extensions` → 开启 **开发人员模式** → **加载解压缩的扩展**。
-2. 选择下面任意一个目录：
-   - 已构建好的 `dist/`（当前本机工作区已有，约 5.5 MB；若从 GitHub 克隆，先执行 `npm ci && npm run build` 生成）
-   - 或解压 [`release/folio-desk-0.1.0.zip`](release/folio-desk-0.1.0.zip) 后得到的 `folio-desk/`
+1. **已经安装 v0.1.0？** 不要直接用旧标签测试。打开 `edge://extensions` → 找到 Folio Desk → 点击**重新加载/刷新**；v0.2.0 的 background 会尝试刷新已有工作台标签，若未自动刷新就关闭旧标签再点工具栏图标。确认顶栏/底部状态栏显示 **`v0.2.0`**。旧 `0.1.0` 发布包已删除。
+2. 全新安装：`edge://extensions` → 开启 **开发人员模式** → **加载解压缩的扩展**，选择：
+   - 已构建好的 [`dist/`](dist/)（当前本机工作区已有；若从 GitHub 克隆，先执行 `npm ci && npm run build` 生成）
+   - 或解压 [`release/folio-desk-0.2.0.zip`](release/folio-desk-0.2.0.zip)，加载其中的 `folio-desk/`；zip 同时包含可选的 `companion/` 与 README
 3. 首次加载会自动打开工作台。以后浏览器启动时也会自动打开（可在“设置 → 启动”中关闭）。工具栏的 Folio Desk 图标也可以随时打开/聚焦工作台。
-4. 在欢迎页点击 **打开本机文件夹**，或直接把文件夹拖进页面。选择/授权后左侧出现真实目录树。
-5. 不熟悉时先点击 **进入示例工作区**：14 个内置文件存放在 OPFS 虚拟磁盘中，不影响本机文件，适合试用所有查看/编辑功能。
+4. 在欢迎页点击 **打开本机文件夹**，或直接把文件夹拖进页面。选择/授权后进入**全屏资源管理器**：双击文件夹进入、双击文件打开；打开文件后才是带侧栏与标签页的编辑器布局，顶栏“资源管理器”可回到全屏 Explorer。
+5. 不熟悉时先点击 **进入示例工作区**：16 个内置文件（含 PDF 报告与 Notebook）存放在 OPFS 虚拟磁盘中，不影响本机文件，适合试用所有查看/编辑功能。v1 示例升级到 v2 时只补充新文件，不覆盖已有示例修改。
+6. Notebook 运行代码（可选）：解压后双击运行 `companion/folio-companion.exe`，保持窗口开启。需要本机 Python 含 `jupyter_client`/`ipykernel`；细节见 [Companion README](companion/README.md)。
 
 **环境**：Edge 120+（本机在 Edge 159 上验收），Windows 10/11。
 
@@ -20,17 +21,20 @@
 
 | 模块 | 已实现 | 备注 |
 |---|---|---|
-| 文件资源管理器 | 拖拽文件夹、系统文件夹选择框、目录树懒加载、多标签、右键菜单 | 新建文件/文件夹、重命名、创建副本、复制/剪切/粘贴（内部剪贴板）、复制相对路径、下载副本、刷新、删除 |
+| 文件资源管理器 | **打开文件夹默认独占全屏 Explorer**：后退/前进/上一级/面包屑、搜索、列头排序、详细信息/大图标、Ctrl/Shift 多选、F2/Delete/Ctrl+A/Enter、工具栏与右键菜单、多选批量删除；编辑器布局保留原有侧栏目录树 | 新建/重命名/副本/复制/剪切/粘贴/下载/删除；无虚拟滚动、回收站与拖拽内部移动 |
 | 文本/代码 | CodeMirror 6，按语言动态加载语法高亮、括号/引号自动闭合、自动补全、自动缩进、多光标、搜索、撤销/重做 | JS/TS/JSX/TSX、HTML、CSS、JSON、Markdown、Python、XML、C/C++、Java、Rust、SQL、YAML、Shell、PowerShell、TOML 等；其余为纯文本 |
 | Markdown | **Rust → WebAssembly** 引擎 `pulldown-cmark` + `ammonia` 消毒，任务列表、表格、脚注、删除线；相对 Markdown 链接与相对图片在应用内打开 | 原始 HTML 默认关闭；开启后仍走白名单消毒；代码块高亮按需加载 |
 | HTML | 阅读 / 编辑切换；静态预览 `sandbox=""`；开启设置后使用 MV3 **sandbox 页面**执行脚本，独立 opaque origin、无扩展权限 | 相对 CSS/JS/图片等资源不是完整 HTTP 服务器，复杂页面可能不完整 |
 | 图片 / SVG | 缩放、适应、1:1、旋转、透明网格、尺寸/大小；SVG 可切换图像/源码 | 浏览器无法解码的格式会提示 |
 | 视频 / 音频 | 原生 `<video>` / `<audio>`，播放/暂停/进度/音量，失败时给出编解码提示 | 能力取决于 Edge 内置编解码器；本机测试的 MP4/H.264 可正常播放 |
-| DOCX | `docx-preview` 只读预览；基础编辑 = `mammoth` → contenteditable → `docx` 重建，保存前二次确认 | **会简化复杂格式**；不保证图片/页眉页脚/精确排版 |
-| XLSX | ExcelJS 读取/写回，单元格值与公式文本编辑、多工作表切换、扩大可视行列 | 图表/条件格式/宏等不保证保留；不计算公式；显示上限 200 行 × 40 列 |
+| PDF | **pdf.js 本地阅读器**：每行 **1 / 2 / 3 页**切换、缩放/适应页宽、旋转、输入页码跳转；仅渲染近视口页面，离屏卸载 canvas | 画布阅读，无文本选择/搜索/批注/书签；字体/CMap/wasm 随扩展本地打包 |
+| Notebook | `.ipynb` 阅读：Rust 渲染 Markdown、代码高亮、已有输出（stream/text/plain/PNG/JPEG/SVG/HTML sandbox）；可切 JSON 源码编辑保存 | 运行输出不回写 .ipynb；HTML 输出脚本禁用 |
+| IPython 内核（可选） | 安全 Rust Companion 提供本地 API；打开 Notebook 自动请求启动真实 ipykernel，支持单单元/全部运行、关闭内核；设置中的端口与自动启动开关 | 需手动运行 `companion/folio-companion.exe`；依赖本机 Python Jupyter 包；仅 loopback，非自动系统服务 |
+| DOCX | `docx-preview` 只读预览；基础编辑 = `mammoth` → contenteditable → `docx` 重建，保存前二次确认；保留粗体/斜体/下划线 | **会简化复杂格式**；不保证图片/页眉页脚/精确排版 |
+| XLSX | ExcelJS 读取/写回，单元格值与公式文本编辑、多工作表切换、扩大可视行列、↑/↓ 在行间移动焦点、Enter 向右 | 图表/条件格式/宏等不保证保留；不计算公式；显示上限 200 行 × 40 列 |
 | PPTX | JSZip + OOXML 解析，近似画布重建纯色背景和文本框；编辑文字片段写回对应 `<a:t>`，其余部件不动 | 不完整渲染图片/图表/动画/SmartArt/主题；不是高保真幻灯片编辑器 |
-| 设置 | 启动、外观、主题/强调色、编辑器字号/缩进/换行/行号/活动行、括号闭合、自动保存、Markdown/HTML 渲染、自动播放、删除确认 | **草稿式修改**：取消/Esc 不保存；只有“保存设置”写入 `chrome.storage.local`；不会写工作区文件 |
-| 启动与资源 | `chrome.runtime.onStartup` 自动开工作台；恢复上次示例工作区或已授权的本机文件夹；office/markdown/editor/HTML 等按需 `import()` | 没有固定端口、没有常驻本地服务；切换标签卸载活动查看器；详见测试报告中的内存/按需加载数据 |
+| 设置 | 启动、外观、主题/强调色、编辑器、渲染与媒体、**Notebook 内核（自动启动/Companion 端口）**、安全与交互 | **草稿式修改**：取消/Esc 不保存；只有“保存设置”写入 `chrome.storage.local`；不会写工作区文件 |
+| 标签页 | 顶部文件标签支持**鼠标中键关闭**；脏标签仍会弹出保存/不保存/取消 | 扩展本身不依赖固定端口服务；Companion 是显式可选、只监听 loopback 的小文件；PDF/Notebook/Office 等按需加载 |
 
 ### 右键文件菜单
 
@@ -49,6 +53,9 @@
 6. **PPTX 预览是近似的文本/纯色背景重建**；图片、图表、动画和精确主题不完整。
 7. **Office 编辑草稿仅在页面内存**，关闭/崩溃浏览器会丢失（脏标签会有 beforeunload 提醒）；请及时保存。
 8. 未做标签内终端/命令执行，仅在路线图中预研；不会直接执行任意本机命令。
+9. **Notebook 的 IPython 内核需要手动运行 Companion**（`companion/folio-companion.exe`），它不安装系统服务、不自动开机；它监听 `127.0.0.1:17321` 供本扩展调用。**点击运行会执行真实 Python 代码**，请只运行可信 Notebook。内核工作目录默认 companion 目录，可在 `config.json` 修改；运行输出不写回 `.ipynb`；关闭 Notebook 标签不自动停内核（用“关闭内核”或退出 Companion）。
+10. **PDF 只读**：无文本选择/搜索/批注/书签；超大 PDF 的占位尺寸异步加载。全屏 Explorer 没有虚拟列表、回收站或内部拖拽移动，超大目录较慢。
+11. **Office 高保真迁移未完成**：本版仍为基础编辑；只做了 DOCX 下划线保留、XLSX 上下键导航等改进，完整浏览器 Office 或安全 Rust Office 后端是后续工作。
 
 ## 开发
 
@@ -58,7 +65,7 @@ npm ci
 npm run build          # tsc --noEmit + vite build -> dist/
 npm test               # Vitest 单元测试
 npm run test:e2e       # Playwright + Edge，加载 dist/，独立临时配置
-npm run package        # build + 打包 release/folio-desk-0.1.0.zip + sha256
+npm run package        # build + 打包 release/folio-desk-0.2.0.zip（含 companion 运行时 + README）+ sha256
 ```
 
 WASM 引擎已随仓库提供（`src/generated/md-engine/`），普通构建无需 Rust。要修改引擎：
@@ -69,14 +76,17 @@ npm run build:wasm     # cargo test + wasm32 构建 + wasm-bindgen 0.2.131
 
 需要 Rust 工具链、`wasm32-unknown-unknown` target 和 `wasm-bindgen` CLI 0.2.131。本机构建时使用了工程内隔离工具链（未改动原 `D:\RustEnv`），详见 [网络与工具链排障](docs/05-network-and-toolchain.md)。
 
+Companion（可选 IPython 内核桥）是独立的 Rust crate，源码见 `companion/src/main.rs`、`companion/kernel_worker.py`、`companion/config.json`；运行时只需要 `companion/folio-companion.exe` + `config.json` + `kernel_worker.py` 三个文件在一起。重新构建/配置/API/安全说明见 [companion/README.md](companion/README.md)。它不在普通 `npm run build` 中编译，预编译 exe 已随仓库/发布 zip 提供（约 368 KB）。
+
 ### 目录结构（实际）
 
 ```
 folio-desk/                         ← GitHub 仓库根目录 (WebExplorer)
 ├─ app.html / sandbox-html.html    扩展页面 / HTML 脚本沙箱页面
 ├─ public/
-│  ├─ manifest.json                MV3 清单（仅 storage 权限 + 固定扩展 key）
-│  ├─ icons/  demo/               图标与内置示例（含真实 docx/xlsx/pptx、PNG/SVG/MP4）
+│  ├─ manifest.json                MV3 清单（storage + 仅限 127.0.0.1 的 host 权限 + 固定扩展 key）
+│  ├─ icons/  demo/               图标与内置示例（含 docx/xlsx/pptx、PDF、Notebook、PNG/SVG/MP4）
+│  ├─ pdf/                         pdf.js 所需 CMap / 标准字体 / wasm，本地加载
 │  └─ vendor/mammoth.browser.min.js  官方 mammoth 浏览器 bundle，按需加载
 ├─ src/
 │  ├─ background.ts                onStartup/onInstalled 自动打开；action 图标
@@ -85,36 +95,40 @@ folio-desk/                         ← GitHub 仓库根目录 (WebExplorer)
 │  └─ app/
 │     ├─ App.tsx main.tsx app.css  应用壳、工作区/标签状态、CRUD、拖放、菜单
 │     ├─ types.ts                  标签、OfficeDraft、对话框类型
-│     ├─ lib/                      路径/链接解析、类型识别、语言懒加载、Markdown WASM 包装、代码块高亮、xlsx 纯函数
+│     ├─ lib/                      路径/链接解析、类型识别、语言懒加载、Markdown WASM 包装、代码块高亮、xlsx 纯函数、Companion 客户端
 │     ├─ workspace/                fs.ts 文件系统原语、recent.ts IndexedDB 句柄、demo.ts OPFS 示例
 │     ├─ settings/SettingsDialog.tsx
-│     ├─ components/               Explorer、Modal、ContextMenu、Toasts、Dialogs、WorkspaceStart 等
+│     ├─ components/               Explorer、ExplorerView(全屏)、Modal、ContextMenu、Toasts、Dialogs、WorkspaceStart 等
 │     ├─ office/                   xlsxOps(ExcelJS)、docxOps(mammoth/docx)、pptxOps(JSZip/OOXML)
-│     └─ viewers/                  ViewerHost、TextViewer、MarkdownViewer、HtmlViewer、ImageViewer、MediaViewer、Office 查看器
+│     └─ viewers/                  ViewerHost、TextViewer、MarkdownViewer、HtmlViewer、ImageViewer、MediaViewer、PdfViewer、NotebookViewer、Office 查看器
+├─ companion/                      可选安全 Rust Companion（exe、config.json、kernel_worker.py、README、源码）
 ├─ wasm/md-engine/                 Rust crate：pulldown-cmark + ammonia，`#![forbid(unsafe_code)]`，7 个单测
-├─ tests/unit/                     Vitest（31 tests）
-├─ tests/e2e/                      Playwright（Edge 扩展 5 个 E2E 场景）
+├─ tests/unit/                     Vitest（34 tests）
+├─ tests/e2e/                      Playwright（Edge 扩展 8 个 E2E 场景，含 Notebook 真实 ipykernel）
 ├─ scripts/                        build-wasm、run-tool、make-icons、make_demo、package
 ├─ docs/                           需求、架构、注意事项、开发日志、网络排障、测试报告、截图、第三方说明
-└─ release/                       打包 zip（加入 git，可直接下载）
+└─ release/                       打包 zip + sha256（加入 git，可直接下载）
 ```
 
 ### 架构要点
 
-- **无本地端口服务**：全部在 `chrome-extension://<id>/app.html` 内执行；Service Worker 仅几百字节，负责启动时 `tabs.create` / 点击图标聚焦。
+- **扩展本体无固定端口服务**：全部在 `chrome-extension://<id>/app.html` 内执行；Service Worker 仅几百字节，负责启动时 `tabs.create` / 点击图标聚焦，并在扩展更新时尝试刷新旧工作台标签。唯一可选的本地端口是用户手动运行的 Companion（127.0.0.1:17321，仅用于 IPython 内核）。
 - **文件句柄**：`showDirectoryPicker({mode:'readwrite'})` 或 `DataTransferItem.getAsFileSystemHandle()`；句柄存 IndexedDB，重启后仅在 `queryPermission() === 'granted'` 时自动恢复，否则要求用户点击。
-- **Rust 边界**：Markdown 解析/消毒是最核心的安全文本转换，使用安全 Rust → WASM；CSP 为 `script-src 'self' 'wasm-unsafe-eval'`。没有手写 `unsafe`；crate 设置 `#![forbid(unsafe_code)]` 并在原生与 WASM 构建中通过。DOM、File System Access、CodeMirror、Office 库生态均为浏览器原生 JS/TS，由 TypeScript 薄桥接。
+- **Rust 边界**：Markdown 解析/消毒使用安全 Rust → WASM；可选 Companion 的 HTTP 边界、配置校验、进程桥使用安全 Rust 编译为本机 exe（`#![forbid(unsafe_code)]`，std + serde）。IPython 本体仍是 Python（由 jupyter_client 启动 ipykernel）；浏览器 UI/文件系统、CodeMirror、PDF.js、Office 库为浏览器原生 JS/TS，由 TypeScript 薄桥接。
 - **按需加载**：React.lazy 查看器；CodeMirror 与每种语言包按文件扩展名动态 import；Markdown WASM 首次打开 md 才加载；highlight.js 仅在存在 fenced code 时加载；docx-preview、mammoth、ExcelJS、JSZip 各自分块。切换标签卸载活动查看器，Office 草稿是可序列化内存数据，不依赖组件存活。
-- **HTML 安全**：静态预览剥离 `<script>` + sandbox 无脚本权限；开启脚本后用 `sandbox-html.html`（Manifest V3 sandbox page，独立 opaque origin，无扩展 API）。Markdown 原始 HTML 经 ammonia 清洗。
+- **HTML 安全**：静态预览剥离 `<script>` + sandbox 无脚本权限；开启脚本后用 `sandbox-html.html`（Manifest V3 sandbox page，独立 opaque origin，无扩展 API）。Markdown 原始 HTML 经 ammonia 清洗；Notebook 的 HTML 输出只在 `sandbox=""` iframe 中呈现。
+- **PDF/Notebook 按需**：PdfViewer/pdf.js/worker 只在打开 PDF 时加载，canvas 只在近视口页存在；NotebookViewer 只在打开 ipynb 时加载；IPython 内核只在 Companion 运行且打开 Notebook/运行单元时启动，可一键关闭。
 
 ## 验证结果
 
 - **Rust**：`cargo test` 7 passed（渲染、GFM 表格/任务列表、原始 HTML 过滤/消毒、`javascript:` 链接、硬换行、代码语言 class）。
-- **Vitest**：4 个测试文件，31 passed。
-- **Playwright E2E**：5 个场景全部通过（Edge 159，独立临时配置，详见 [测试报告](docs/06-test-report.md)）：欢迎/示例/Markdown Rust 渲染/相对链接/代码编辑器保存；设置取消不生效/保存生效 + HTML sandbox 脚本；本地风格文件操作 + 脏关闭 + 剪切移动；图片/视频 + Office 三种格式保存往返；浏览器启动自动打开并恢复上次示例工作区。
+- **Vitest**：4 个测试文件，**34 passed**（v0.2.0 新增 Companion 端口校验与 Notebook 路由等）。
+- **Playwright E2E**：**8 个场景全部通过**（最终复跑约 53.1s，Edge 159，独立临时配置，详见 [测试报告](docs/06-test-report.md) §6）：原 5 个场景回归（含中键关闭标签）；新增全屏 Explorer（导航/搜索/排序/视图/多选/键盘）；PDF（6 页示例、每行 1/2/3 页布局、懒渲染）；Notebook（离线阅读已有输出、“启动 Companion → 连接 → 运行真实 ipykernel 单元 → 关闭重开自动启动 → 关闭内核”）。
 - **桌面实测**（CUA 控制可见 Edge 159）：真实系统文件夹选择 + 权限提示、目录树展开、Markdown 相对链接、右键菜单、重命名、真实磁盘编辑并 Ctrl+S 保存、图片、视频播放、真实 XLSX 打开、新建与永久删除；另用 Edge DevTools 协议发送文件夹拖放事件（真实本机目录），CUA 点击 Edge 的保存更改授权气泡，工作区成功加载。截图在 [`docs/screenshots/desktop/`](docs/screenshots/desktop/)。
 - **按需加载/内存抽样**：欢迎页仅加载外壳（JSHeap ~3.3 MB）；进入示例树 ~4.2 MB；打开 Markdown 后 ~4.9 MB，且只新增 MarkdownViewer chunk 与 WASM；打开 XLSX 后才加载 `exceljs.min-*.js` 等 chunk，堆 ~8.2 MB；关闭 XLSX 标签并强制 GC 后 ~6.9 MB，DOM 中 `.xlsx-grid` 数量为 0。已加载的 ES module 缓存不会自动卸载，但远低于“同时启用所有引擎”的量级。详见测试报告。
 - 完整截图、逐项验收、未完成项和已知缺陷见 [测试报告](docs/06-test-report.md)。
+
+> v0.2.0 的完整变更/升级步骤/边界见 [v0.2.0 发布说明](docs/07-v0.2.0-release-notes.md)。
 
 ## 文档索引
 
@@ -125,6 +139,8 @@ folio-desk/                         ← GitHub 仓库根目录 (WebExplorer)
 - [网络与工具链排障记录](docs/05-network-and-toolchain.md)
 - [测试报告](docs/06-test-report.md)
 - [第三方组件说明](docs/THIRD-PARTY.md)
+- [v0.2.0 发布说明](docs/07-v0.2.0-release-notes.md)
+- [Companion 使用与 API 文档](companion/README.md)
 
 ## 仓库
 

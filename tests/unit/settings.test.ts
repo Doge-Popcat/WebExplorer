@@ -24,4 +24,14 @@ describe('settings validation', () => {
     expect(JSON.stringify(draft)).toBe(snapshot);
     expect(draft.theme).toBe('light');
   });
+
+  it('validates Companion port and Notebook settings', () => {
+    expect(normalizeSettings({ companionPort: 17322, notebookAutoStartKernel: false })).toMatchObject({
+      companionPort: 17322,
+      notebookAutoStartKernel: false,
+    });
+    expect(normalizeSettings({ companionPort: 80 }).companionPort).toBe(DEFAULT_SETTINGS.companionPort);
+    expect(normalizeSettings({ companionPort: 70000 }).companionPort).toBe(DEFAULT_SETTINGS.companionPort);
+    expect(normalizeSettings({ companionPort: 'abc' }).companionPort).toBe(DEFAULT_SETTINGS.companionPort);
+  });
 });

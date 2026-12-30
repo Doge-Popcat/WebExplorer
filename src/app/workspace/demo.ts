@@ -1,6 +1,6 @@
 const DEMO_DIRECTORY = 'folio-demo';
 const DEMO_MARKER = '.folio-demo-version';
-const DEMO_VERSION = '1';
+const DEMO_VERSION = '2';
 
 export const DEMO_DISPLAY_NAME = '示例工作区';
 
@@ -8,6 +8,8 @@ export const DEMO_FILES = [
   'README.md',
   'docs/guide.md',
   'docs/markdown-lab.md',
+  'docs/示例报告.pdf',
+  'notebooks/演示.ipynb',
   'src/hello.js',
   'src/styles.css',
   'src/index.html',
@@ -26,6 +28,8 @@ export const DEMO_PREFERRED_FILES = [
   'src/hello.js',
   'assets/风景插画.png',
   'office/预算表.xlsx',
+  'docs/示例报告.pdf',
+  'notebooks/演示.ipynb',
 ];
 
 async function readMarker(dir: FileSystemDirectoryHandle): Promise<string | null> {
@@ -74,7 +78,23 @@ export async function openDemoWorkspace(forceReseed = false): Promise<FileSystem
   const dir = await opfs.getDirectoryHandle(DEMO_DIRECTORY, { create: true });
   const marker = await readMarker(dir);
   if (!forceReseed && marker === DEMO_VERSION) return dir;
-  for (const path of DEMO_FILES) await seedFile(dir, path);
+  if (!forceReseed && marker === '1') {
+    // v0.2.0 adds PDF and notebook demos. Preserve any edits the user made to
+    // the existing v1 demo files and only add the new examples.
+    for (const path of ['docs/示例报告.pdf', 'notebooks/演示.ipynb']) {
+      const parent = await ensureParent(dir, path);
+      const name = path.split('/').pop()!;
+      let exists = true;
+      try {
+        await parent.getFileHandle(name);
+      } catch {
+        exists = false;
+      }
+      if (!exists) await seedFile(dir, path);
+    }
+  } else {
+    for (const path of DEMO_FILES) await seedFile(dir, path);
+  }
   const markerHandle = await dir.getFileHandle(DEMO_MARKER, { create: true });
   const writable = await markerHandle.createWritable();
   await writable.write(DEMO_VERSION);

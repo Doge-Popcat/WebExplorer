@@ -234,3 +234,41 @@ type OpenTab = {
 
 - Native Messaging 伴随程序 / `potplayer://` 调用、ffmpeg.wasm：未实现，当前仅在路线图中；浏览器内无绝对路径和无本地进程权限是硬约束。
 - 终端/PowerShell/Vim 集成：仍为后续 P3 调研项，不存在隐藏的命令执行/本地端口。
+
+## 13. v0.2.0 架构增补（2026-12-30）
+
+### 13.1 全屏 Explorer
+
+- `src/app/App.tsx` 增加 `explorerMode` 与 `fsRevision`：工作区建立/最后一个标签关闭时 `showExplorer=true`；打开文件置 `false`。编辑器顶栏“资源管理器”开关，全屏页“返回编辑标签”。
+- 全屏页 `src/app/components/ExplorerView.tsx` 是独立组件，直接经 `getDirectoryAt/listDirectory/getFile` 读取**当前目录**，为文件补充 `size/lastModified` 元数据；它不复制任何写入实现，所有新建/重命名/复制/剪切/粘贴/删除/打开/保存仍走 App 原有回调。
+- 文件变更统一由 `reloadTree()` 递增 `fsRevision` 触发 ExplorerView 重新加载；ExplorerView 也维护本地刷新 token。多选批量删除新增 `deleteEntriesWithConfirm(entries)`，单条删除复用同一路径。
+- 键盘快捷键在 ExplorerView 挂载期间用 window keydown 监听；焦点在输入框/模态框/右键菜单时不触发。右键目录在 ExplorerView 的“打开”由 `openContext(entry,event,openDirectory?)` 的第三参回调进入目录。
+- 性能边界：未实现虚拟列表；当前目录每个文件一次 `getFile()` 取大小/时间；全屏页重挂载时从根目录开始。
+
+### 13.2 PDF
+
+- 依赖 `pdfjs-dist 6.5.438`（`pdfjs-dist/build/pdf.worker.min.mjs?url` 经 Vite 输出为本地 worker 资源）；`PdfViewer` 在打开 `.pdf` 时才动态加载 `PdfViewer` chunk 与 pdf.js chunk。
+- 字体/CMap/wasm 复制到 `public/pdf/{standard_fonts,cmaps,wasm}`，通过 `chrome.runtime.getURL` 传给 `getDocument({data,cMapUrl,standardFontDataUrl,wasmUrl})`；worker 在本地加载，符合扩展 CSP（新增 `worker-src 'self'`）。
+- `PdfPage` 每页自带 IntersectionObserver（root 为 `.pdf-scroll`，`rootMargin:900px`）；仅在近视口时渲染 canvas，离开后清理 render task 并**条件卸载 canvas**，留下按宽高比计算的占位 div；缩放/旋转/每行列数改变会改变宽度并重绘近视口页。
+- `PdfViewer` 通过 ResizeObserver 获取 `.pdf-scroll` 宽度，按 `(innerWidth - 2*padding - gap*(columns-1))/columns * zoom` 计算每页宽度，`gridTemplateColumns` 真正设为 1/2/3 列（不是把 3 页缩成一张图）。
+- PDF 文件归类新增 `kind='pdf'`，默认只读；App 单独保存 `tab.file`，不读入文本缓冲。
+
+### 13.3 Notebook + Companion
+
+- `.ipynb` 归 `kind='notebook'`，默认阅读（`NotebookViewer`），可切换到 JSON 源码（TextViewer + CodeMirror json）。App 对 notebook 仍按文本读取/保存，上限 8 MB；读取解析失败展示错误提示且可切源码修复。
+- `NotebookViewer` 的 `KernelOutput` 渲染只接受受控类型；HTML 输出在 `sandbox=""` iframe 中，不执行脚本。CodeMirror 未加载时用 highlight.js（与 Markdown 代码块共享按需实例）。
+- Companion 是独立 crate `companion/`：Rust std TcpListener + 每连接一个线程 + `Arc<Mutex<AppState>>`，依赖仅 `serde`/`serde_json`；`#![forbid(unsafe_code)]`。`Kernel` 持有 Python worker 的 stdin/stdout 管道，请求/响应为按行 JSON。`kernel_worker.py` 通过 `jupyter_client` 启动 ipykernel；不依赖固定内核端口（ZMQ 由 Jupyter 自己选择）。
+- API/Origin：manifest 仅增加 `host_permissions:["http://127.0.0.1/*"]`（Chrome match pattern 不支持端口，实际仅访问 loopback）和扩展页 CSP `connect-src ... http://127.0.0.1:*`；Companion 默认监听 `127.0.0.1:17321`。Chrome 扩展 host-permission fetch 可能不带 Origin → 服务器允许缺失 Origin；**带 Origin 时必须是配置的扩展 ID**，否则 403；预检返回固定 allow-origin，不返回 `*`。
+- 生命周期：Companion 手动运行（不注册服务/启动项）；浏览器打开 .ipynb 时 `NotebookViewer` 调 `/api/health`+`/api/kernel/start`（设置 `notebookAutoStartKernel` 默认 true），内核常驻该 Companion 直至页面“关闭内核”或 Companion 退出；关闭 Notebook 标签不自动停内核（设计取舍：内核可复用；显式停止按钮/退出 Companion 释放）。`workdir` 默认 companion 目录；浏览器无法把 FileSystemHandle 的真实路径传给内核。
+- 安全边界：Rust 层只发射 JSON 行到 worker，不执行代码字符串；Companion 不开放文件/任意进程 API。真正代码执行需用户在 Notebook 点击运行；Notebook 输出不会写回文件。
+
+### 13.4 Office 小改进与评估
+
+- `docxOps.collectRuns` 增加 `<u>/<ins>` → docx `UnderlineType.SINGLE`；`XlsxViewer` 的单元格输入支持 ↑/↓ 在同列相邻行间切换焦点（Enter 仍向右）。
+- 调研（仅查询 crates.io/GitHub，不复制代码）：Rust 文档库以生成/解析为主（如 `docx`、`rust-docx`、`pptx-rs2`、`xlsx-intact` 等），缺少能在浏览器中直接替换的完整高保真编辑器；故本版保留成熟浏览器库，不引入 LibreOffice/WPS 服务。开源文件管理器（`Koimsurai/Arke`、`gelenmedya/rustyfiles`、`shadijhade/glint`）只作为标签/导航/搜索/多选等交互参考，没有复制其代码。
+
+### 13.5 版本/发布
+
+- 版本 0.2.0 贯通 package.json、package-lock.json、manifest.json、companion Cargo；扩展 ID 不变。
+- `onInstalled(reason='update')` 尝试 `chrome.tabs.reload()` 旧 app 标签；若不存在则走 autoOpen。顶部/状态栏显示运行中扩展的 manifest 版本，用户能看到旧版/新版。
+- 发布 zip 由 `scripts/package.mjs` 生成，含 `folio-desk/` 扩展、`companion/` 运行时、README；旧 0.1.0 包删除。

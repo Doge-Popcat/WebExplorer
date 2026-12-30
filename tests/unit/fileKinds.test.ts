@@ -14,6 +14,8 @@ describe('file type routing', () => {
     ['photo.webp', 'image'],
     ['clip.mp4', 'video'],
     ['sound.flac', 'audio'],
+    ['paper.pdf', 'pdf'],
+    ['analysis.ipynb', 'notebook'],
     ['main.rs', 'text'],
     ['report.docx', 'docx'],
     ['sheet.xlsx', 'xlsx'],

@@ -74,3 +74,46 @@ folio-desk/
 - 本版本不实现 PotPlayer/ffmpeg 原生联动（浏览器无法取绝对路径、无原生桥）；P3 终端仅路线图。
 - Office 高保真/复杂格式限制、HTML 相对资源不完整、权限重启重新确认等已写入 README 和测试报告。
 - 下一阶段可选：可选 Native Messaging 伴随程序（PotPlayer/ffmpeg）、更完整的 Office 预览/编辑、树虚拟滚动与搜索、真实文件夹重启后的权限体验。
+
+## 2026-12-30 v0.2.0（用户二次需求）
+
+### 需求
+- 打开文件夹时显示独占全屏 Explorer，并增加 Explorer 功能；标签中键关闭；PDF 阅读（每行 1/2/3 页）；Notebook 阅读并在打开时启动 IPython 内核；允许浏览器扩展外增加尽量少、清晰的本机交互文件；Office 可参考开源实现迁移；注意版本管理（用户已安装 0.1.0）。
+
+### 实施
+- 版本升至 **0.2.0**（package、lock、manifest、Companion）；顶栏/状态栏显示 `v0.2.0`；manifest 固定 key 保持扩展 ID 不变；`onInstalled(update)` 尝试刷新旧 app 标签。发布物改为 `release/folio-desk-0.2.0.zip`（含扩展 + companion + README），旧 0.1.0 包删除。
+- **全屏 Explorer**：新增 `src/app/components/ExplorerView.tsx`；App 状态 `explorerMode/fsRevision`；进入工作区/无活动标签默认全屏；导航历史/面包屑/搜索/排序/详细信息与大图标/多选/键盘 F2/Delete/Ctrl+A/Enter/Esc/多选批量删除/工具栏/右键。手册/测试见 README、release notes。
+- **中键关闭**：tab 容器 onMouseDown(button=1) → requestCloseTab；脏标签仍弹三选一；测试修改为中键关闭干净标签与脏标签触发提示。
+- **PDF**：新增 `PdfViewer.tsx` + `pdfjs-dist 6.5.438`；本地 worker/fonts/cmaps/wasm；1/2/3 列真正 grid 切换，缩放/旋转/跳页；IntersectionObserver 仅保留近视口 canvas（非近视口条件卸载 canvas，避免大量默认画布），E2E 验证 1 列 6 页只渲染 1 页。demo 新增 6 页 `docs/示例报告.pdf`（由 make_demo.py 生成），DEMO_VERSION 1→2 仅补新文件保留旧编辑。
+- **Notebook + Companion**：新增 `NotebookViewer.tsx`、`companion.ts`、`companion/`（Rust std+serde HTTP、`kernel_worker.py`、config、README、exe）、demo `notebooks/演示.ipynb`、设置页 Notebook 内核（端口 17321、自动启动）、demo 版本迁移。Notebook 离线可读已有输出；打开时自动尝试启动内核；支持运行/全部运行/关闭内核；HTML 输出 sandbox 不执行脚本；输出不回写 .ipynb。
+- **Office**：DOCX 基础编辑补 `<u>/<ins>` 下划线写回；XLSX 增加 ↑/↓ 导航。调研 Rust Office crates（`docx`,`rust-docx`,`pptx-rs2`,`xlsx-intact` 等）与 Rust Explorer 项目（Arke/rustyfiles/glint，仅交互参考）；不复制代码。未做完整高保真迁移，限制照旧并在 release notes 说明。
+- **文档**：新增 `docs/07-v0.2.0-release-notes.md`、`companion/README.md`；更新 README、01/02/04/05/06 docs。
+
+### 调试/修复记录
+- Companion 首次浏览器 fetch 返回 `origin is not allowed`：Chrome 扩展 host-permission fetch 不带 Origin；服务器改为允许缺失 Origin、仍拒绝不匹配网页 Origin，并日志记录拒绝的 Origin。修复后 Playwright Notebook 通过。
+- Playwright 测试 `new URL(chrome-extension URL).origin` 在 Node 返回 `'null'`（但浏览器 fetch 的 Origin 可能是空/真实），测试改为固定 `chrome-extension://<id>`。
+- Notebook 离线自动连接会有一条浏览器 `ERR_CONNECTION_REFUSED` 网络日志（预期）；测试只忽略该已知日志。
+- jupyter_client 连接信息 JSON 初版残留在 `companion/` 目录；`kernel_worker.py` 的 finally 增加 `cleanup_connection_file()`/`cleanup_ipc_files()`，重跑 Notebook E2E 后确认无 `tmp*.json` 残留。
+- PDF 懒渲染初版未卸载非近视口 canvas；改为条件渲染 canvas（近视口才存在）后 E2E 通过；另 CSS/JS 修改一次重构建。
+- 旧测试假设 host_permissions 为空 → 更新为仅 `http://127.0.0.1/*`（Companion）。helpers 适配全屏 Explorer 默认（`enterDemo` 默认先双击 README 打开编辑器布局，测试全屏用 `toEditor=false` + `openViaExplorer`）。
+- TypeScript `React.ReactNode` 未导入、`MouseEvent` 类型冲突、settings 测试补齐端口校验等均在开发中修复。
+
+### 验证
+- Vitest 34 passed；Rust 7 passed；E2E 8 passed（最终复跑 53.1s）之后再做最终 verify 与 package。
+- Companion 直接 API 通过（kernel/start 3.3s，execute 输出/错误 traceback，stop，evil Origin 403）。
+
+### 当前代码结构增补
+```
+src/app/components/ExplorerView.tsx
+src/app/viewers/{PdfViewer,NotebookViewer}.tsx
+src/app/lib/companion.ts
+companion/{src/main.rs,kernel_worker.py,config.json,Cargo.toml,Cargo.lock,folio-companion.exe,README.md}
+public/pdf/{standard_fonts,cmaps,wasm}    (pdf.js 本地资源)
+public/demo/files/docs/示例报告.pdf  public/demo/files/notebooks/演示.ipynb
+tests/e2e/{notebook.spec.ts,v2-features.spec.ts}
+docs/07-v0.2.0-release-notes.md
+release/folio-desk-0.2.0.zip (+ .sha256)
+```
+
+### 版本安装提醒
+- 用户已安装 0.1.0：需在 `edge://extensions` 点 Folio Desk 卡片的重新加载；关闭/重开工作台标签；确认顶栏/状态栏 `v0.2.0`；不要继续用旧 0.1.0 标签/旧 zip。详见 release notes §1。

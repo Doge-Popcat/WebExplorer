@@ -3,6 +3,7 @@
 Run with the bundled runtime Python (python-docx, python-pptx, openpyxl, Pillow).
 """
 from pathlib import Path
+import json
 from PIL import Image, ImageDraw, ImageFont
 import math
 
@@ -477,9 +478,105 @@ def make_pptx() -> None:
     prs.save(FILES / "office" / "产品介绍.pptx")
 
 
+def make_pdf() -> None:
+    """Small six-page image PDF for the offline PDF.js demo and E2E tests."""
+    pages = []
+    palette = [("4F46E5", "EEF2FF"), ("0D9488", "DDFBF5"), ("B45309", "FFF2DD"),
+               ("BE185D", "FFE8F2"), ("1D4ED8", "E6F0FF"), ("111827", "EEF1F6")]
+    for index, (ink, paper) in enumerate(palette):
+        w, h = 900, 1270
+        img = Image.new("RGB", (w, h), f"#{paper}")
+        d = ImageDraw.Draw(img)
+        d.rectangle((0, 0, w, 22), fill=f"#{ink}")
+        d.rounded_rectangle((72, 96, 828, 1174), radius=32, fill="#ffffff")
+        try:
+            big = ImageFont.truetype(r"C:\Windows\Fonts\msyhbd.ttc", 62)
+            mid = ImageFont.truetype(r"C:\Windows\Fonts\msyh.ttc", 30)
+            small = ImageFont.truetype(r"C:\Windows\Fonts\msyh.ttc", 23)
+        except OSError:
+            big = ImageFont.load_default(); mid = big; small = big
+        d.text((124, 156), "Folio Desk 示例报告", font=mid, fill=f"#{ink}")
+        d.text((124, 246), f"第 {index + 1} 页 / 共 {len(palette)} 页", font=big, fill="#111827")
+        d.text((126, 365), "PDF 阅读器 · 每行 1 / 2 / 3 页视图", font=mid, fill=f"#{ink}")
+        lines = [
+            "这一页用于验证浏览器内 PDF 阅读、页面缩略布局与缩放控制。",
+            "PDF.js 在扩展页面中按需加载，只有打开 PDF 文件时才会使用。",
+            "文本渲染、翻页和高 DPI 画布都在本机浏览器里完成。",
+            "",
+            "提示：工具栏可以切换每行显示 1、2 或 3 页。",
+        ]
+        y = 500
+        for line in lines:
+            d.text((126, y), line, font=small, fill="#334155")
+            y += 57
+        d.rounded_rectangle((124, 870, 780, 1010), radius=22, fill=f"#{paper}")
+        d.text((154, 908), f"SECTION {index + 1:02d}", font=small, fill=f"#{ink}")
+        d.text((154, 944), "全部在浏览器内运行", font=mid, fill="#1F2937")
+        d.text((126, 1112), "FOLIO DESK · LOCAL-FIRST WORKSPACE", font=small, fill="#94A3B8")
+        pages.append(img)
+    pages[0].save(FILES / "docs" / "示例报告.pdf", save_all=True, append_images=pages[1:], resolution=110.0)
+
+
+def make_notebook() -> None:
+    nb_dir = FILES / "notebooks"
+    nb_dir.mkdir(parents=True, exist_ok=True)
+    notebook = {
+        "cells": [
+            {
+                "cell_type": "markdown",
+                "metadata": {},
+                "source": [
+                    "# Jupyter Notebook 示例\n",
+                    "\n",
+                    "这是一个保存在工作区的 `.ipynb` 文件。**Folio Desk** 使用 Rust 渲染 Markdown 单元、用高亮引擎显示代码单元，并在 Companion 可用时连接本机 IPython 内核。\n",
+                    "\n",
+                    "> 阅读 Notebook 不需要启动内核；点击代码单元右侧的“运行”才会把代码发送给内核。",
+                ],
+            },
+            {
+                "cell_type": "code",
+                "execution_count": 1,
+                "metadata": {},
+                "outputs": [
+                    {"name": "stdout", "output_type": "stream", "text": ["Hello from the saved notebook output!\n"]},
+                    {"data": {"text/plain": ["42"]}, "execution_count": 1, "metadata": {}, "output_type": "execute_result"},
+                ],
+                "source": ["print(\"Hello from the saved notebook output!\")\n", "6 * 7"],
+            },
+            {
+                "cell_type": "markdown",
+                "metadata": {},
+                "source": ["## 试试 IPython 内核\n", "\n", "启动 `companion/folio-companion.exe` 后重新打开此文件，Folio Desk 会自动请求启动 IPython 内核。"],
+            },
+            {
+                "cell_type": "code",
+                "execution_count": None,
+                "metadata": {},
+                "outputs": [],
+                "source": [
+                    "name = \"Folio Desk\"\n",
+                    "squares = [i * i for i in range(6)]\n",
+                    "print(f\"IPython kernel says hello, {name}!\")\n",
+                    "squares",
+                ],
+            },
+        ],
+        "metadata": {
+            "kernelspec": {"display_name": "Python 3 (ipykernel)", "language": "python", "name": "python3"},
+            "language_info": {"name": "python", "version": "3.10"},
+            "title": "Folio Desk Notebook 示例",
+        },
+        "nbformat": 4,
+        "nbformat_minor": 5,
+    }
+    (nb_dir / "演示.ipynb").write_text(json.dumps(notebook, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
+
+
 if __name__ == "__main__":
     make_png()
     make_docx()
     make_xlsx()
     make_pptx()
+    make_pdf()
+    make_notebook()
     print("Demo files written:", sum(1 for _ in FILES.rglob("*") if _.is_file()))

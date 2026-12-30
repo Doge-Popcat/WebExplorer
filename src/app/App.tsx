@@ -17,6 +17,7 @@ import {
   FolderOpen,
   FolderPlus,
   FolderDown,
+  FolderTree,
   Pencil,
   RefreshCw,
   Save,
@@ -87,6 +88,7 @@ import {
   type WorkspaceRecord,
 } from './workspace/recent';
 import Explorer from './components/Explorer';
+import ExplorerView from './components/ExplorerView';
 import ContextMenu, { type ContextMenuItem } from './components/ContextMenu';
 import Modal from './components/Modal';
 import { ChoiceDialog, ConfirmDialog, PromptDialog } from './components/Dialogs';
@@ -120,6 +122,7 @@ async function entriesFor(workspace: WorkspaceState, path: string): Promise<Tree
 
 function modeLabels(kind: OpenTab['kind']): { read: string; edit: string } {
   if (kind === 'svg') return { read: '图像', edit: '源码' };
+  if (kind === 'notebook') return { read: 'Notebook', edit: 'JSON 源码' };
   return { read: '阅读', edit: '编辑' };
 }
 
@@ -143,6 +146,8 @@ export default function App() {
   const [busy, setBusy] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [settingsReady, setSettingsReady] = useState(false);
+  const [explorerMode, setExplorerMode] = useState(true);
+  const [fsRevision, setFsRevision] = useState(0);
 
   const workspaceRef = useRef<WorkspaceState | null>(null);
   const expandedRef = useRef<Set<string>>(new Set(['']));
@@ -156,6 +161,12 @@ export default function App() {
 
   const resolvedTheme: 'light' | 'dark' = settings.theme === 'system' ? (systemDark ? 'dark' : 'light') : settings.theme;
   const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? null;
+  const showExplorer = Boolean(workspace) && (explorerMode || !activeTab);
+  const appVersion = chrome.runtime.getManifest().version;
+
+  useEffect(() => {
+    if (workspace && activeTabId === null) setExplorerMode(true);
+  }, [workspace, activeTabId]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -253,6 +264,7 @@ export default function App() {
     setChildrenValue({});
     setClipboard(null);
     setContextMenu(null);
+    setExplorerMode(true);
     try {
       const entries = await entriesFor(next, '');
       if (workspaceRef.current?.id !== next.id) return;
@@ -507,6 +519,7 @@ export default function App() {
       if (workspaceRef.current?.id !== target.id) return;
     }
     setChildrenValue(next);
+    setFsRevision((value) => value + 1);
     const cleaned = new Set(Array.from(expandedRef.current).filter((path) => path === '' || valid.has(path)));
     if (cleaned.size !== expandedRef.current.size) setExpandedValue(cleaned);
   }
@@ -560,6 +573,7 @@ export default function App() {
     const existing = tabsRef.current.find((tab) => tab.path === path);
     if (existing) {
       setActiveTabValue(existing.id);
+      setExplorerMode(false);
       return true;
     }
     try {
@@ -570,7 +584,7 @@ export default function App() {
       let text: string | undefined;
       let bytes: ArrayBuffer | undefined;
       let unavailableReason: string | undefined;
-      const textKinds = ['text', 'markdown', 'html', 'svg'];
+      const textKinds = ['text', 'markdown', 'html', 'svg', 'notebook'];
       if (textKinds.includes(kind)) {
         if (file.size > MAX_TEXT_BYTES) {
           kind = 'unsupported';
@@ -605,12 +619,13 @@ export default function App() {
         dirty: false,
         ...(text !== undefined ? { text } : {}),
         ...(bytes !== undefined ? { bytes } : {}),
-        ...(['image', 'video', 'audio', 'svg', 'unsupported'].includes(kind) ? { file } : {}),
+        ...(['image', 'video', 'audio', 'svg', 'pdf', 'unsupported'].includes(kind) ? { file } : {}),
         ...(unavailableReason ? { unavailableReason } : {}),
       };
       const next = [...tabsRef.current, tab];
       setTabsValue(next);
       setActiveTabValue(tab.id);
+      setExplorerMode(false);
       return true;
     } catch (reason) {
       notify(describeFsError(reason), 'error');
@@ -874,42 +889,67 @@ export default function App() {
   }
 
   async function deleteWithConfirm(entry: TreeEntry): Promise<void> {
+    await deleteEntriesWithConfirm([entry]);
+  }
+
+  async function deleteEntriesWithConfirm(entries: TreeEntry[]): Promise<void> {
     const target = workspaceRef.current;
-    if (!target) return;
+    if (!target || entries.length === 0) return;
+    const paths = entries.map((entry) => entry.path);
+    const covers = (path: string): boolean =>
+      paths.some((candidate) => path === candidate || path.startsWith(`${candidate}/`));
     if (settings.confirmDelete) {
-      const affectedDirty = tabsRef.current.filter(
-        (tab) =>
-          tab.dirty && (tab.path === entry.path || tab.path.startsWith(`${entry.path}/`)),
-      ).length;
+      const affectedDirty = tabsRef.current.filter((tab) => tab.dirty && covers(tab.path)).length;
+      const only = entries.length === 1 ? entries[0] : null;
+      const names = entries.slice(0, 3).map((entry) => entry.name).join('、');
+      const hasDirectory = entries.some((entry) => entry.kind === 'directory');
+      const multiple = entries.length > 1;
       const confirmed = await askConfirm({
-        title: `永久删除${entry.kind === 'directory' ? '文件夹' : '文件'}？`,
-        message: `将删除“${entry.name}”${entry.kind === 'directory' ? ' 及其中的全部内容' : ''}${affectedDirty > 0 ? `，同时关闭 ${affectedDirty} 个有未保存修改的标签页并丢弃这些修改` : ''}。`,
+        title: only
+          ? `永久删除${only.kind === 'directory' ? '文件夹' : '文件'}？`
+          : `永久删除 ${entries.length} 个项目？`,
+        message: only
+          ? `将删除“${only.name}”${only.kind === 'directory' ? ' 及其中的全部内容' : ''}${affectedDirty > 0 ? `，同时关闭 ${affectedDirty} 个有未保存修改的标签页并丢弃这些修改` : ''}。`
+          : `将删除 ${entries.length} 个项目：${names}${entries.length > 3 ? ' 等' : ''}${hasDirectory ? '（其中包含文件夹及其中内容）' : ''}${affectedDirty > 0 ? `，并丢弃 ${affectedDirty} 个未保存标签页的修改` : ''}。`,
         detail: '浏览器 File System Access API 不会把文件移入 Windows 回收站，删除后无法在 Folio Desk 中撤销。请确认已备份重要数据。',
-        confirmLabel: '永久删除',
+        confirmLabel: multiple ? `永久删除 ${entries.length} 项` : '永久删除',
         tone: 'danger',
       });
       if (!confirmed) return;
     }
-    setBusy(`正在删除“${entry.name}”…`);
+    setBusy(multipleLabel(entries));
     try {
-      await deleteEntry(target.handle, entry.path);
-      removeTabsWhere((tab) => tab.path === entry.path || tab.path.startsWith(`${entry.path}/`));
-      if (clipboard && (clipboard.path === entry.path || clipboard.path.startsWith(`${entry.path}/`))) {
-        setClipboard(null);
+      let deleted = 0;
+      const failures: string[] = [];
+      for (const entry of entries) {
+        try {
+          await deleteEntry(target.handle, entry.path);
+          deleted += 1;
+          removeTabsWhere((tab) => tab.path === entry.path || tab.path.startsWith(`${entry.path}/`));
+        } catch (reason) {
+          failures.push(`${entry.name}：${describeFsError(reason)}`);
+        }
       }
+      if (clipboard && covers(clipboard.path)) setClipboard(null);
       const nextExpanded = new Set(
         Array.from(expandedRef.current).filter(
-          (path) => !(path === entry.path || path.startsWith(`${entry.path}/`)),
+          (path) => !covers(path),
         ),
       );
       setExpandedValue(nextExpanded);
       await reloadTree(nextExpanded);
-      notify(`已删除：${entry.name}`, 'success');
-    } catch (reason) {
-      notify(describeFsError(reason), 'error');
+      if (failures.length > 0) {
+        notify(`已删除 ${deleted} 项，但有 ${failures.length} 项失败：${failures.slice(0, 2).join('；')}`, 'error');
+      } else {
+        notify(deleted === 1 ? `已删除：${entries[0].name}` : `已删除 ${deleted} 个项目`, 'success');
+      }
     } finally {
       setBusy(null);
     }
+  }
+
+  function multipleLabel(entries: TreeEntry[]): string {
+    return entries.length === 1 ? `正在删除“${entries[0].name}”…` : `正在删除 ${entries.length} 个项目…`;
   }
 
   async function downloadTab(tab: OpenTab): Promise<void> {
@@ -991,14 +1031,20 @@ export default function App() {
     }
   }
 
-  async function openContext(entry: TreeEntry, event: ReactMouseEvent): Promise<void> {
+  async function openContext(entry: TreeEntry, event: ReactMouseEvent, openDirectory?: () => void): Promise<void> {
     event.preventDefault();
     event.stopPropagation();
     const targetDir = entry.kind === 'directory' ? entry.path : dirname(entry.path);
     const isDirectory = entry.kind === 'directory';
     const isExpanded = isDirectory && expandedRef.current.has(entry.path);
     const items: ContextMenuItem[] = [
-      isDirectory
+      isDirectory && openDirectory
+        ? {
+            label: '打开',
+            icon: <FolderOpen size={15} />,
+            onClick: openDirectory,
+          }
+        : isDirectory
         ? {
             label: isExpanded ? '折叠文件夹' : '展开文件夹',
             icon: isExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />,
@@ -1186,7 +1232,7 @@ export default function App() {
           <img className="brand-icon" src={chrome.runtime.getURL('icons/icon-48.png')} alt="" />
           <div className="brand-copy">
             <span className="brand-name">Folio Desk</span>
-            <span className="brand-tag">LOCAL WORKSPACE</span>
+            <span className="brand-tag">LOCAL WORKSPACE · v{appVersion}</span>
           </div>
         </div>
         <div className="topbar-context">
@@ -1195,7 +1241,11 @@ export default function App() {
               <>
                 <span className="topbar-pill">{workspace.kind === 'demo' ? '示例' : '本机'}</span>
                 <span>{workspace.name}</span>
-                {activeTab && <><span className="topbar-slash">/</span><span className="topbar-file">{activeTab.path}</span></>}
+                {showExplorer ? (
+                  <><span className="topbar-slash">/</span><span className="topbar-file">文件资源管理器</span></>
+                ) : activeTab && (
+                  <><span className="topbar-slash">/</span><span className="topbar-file">{activeTab.path}</span></>
+                )}
               </>
             ) : (
               <span>一个标签页，整理你的本机文件</span>
@@ -1203,6 +1253,11 @@ export default function App() {
           </span>
         </div>
         <div className="topbar-actions">
+          {workspace && !showExplorer && (
+            <button className="btn btn-outline btn-sm topbar-explorer" title="打开独占全屏文件资源管理器" onClick={() => setExplorerMode(true)}>
+              <FolderTree size={15} /> 资源管理器
+            </button>
+          )}
           <button className="btn btn-outline btn-sm topbar-open" onClick={() => void openLocalFolder()}>
             <FolderOpen size={15} /> 打开文件夹
           </button>
@@ -1212,29 +1267,68 @@ export default function App() {
         </div>
       </header>
 
-      <div className="app-main">
-        <Explorer
-          workspace={workspace}
-          childrenByPath={childrenByPath}
-          expanded={expanded}
-          activePath={activeTab?.path ?? null}
-          onOpenFile={(entry) => void openFile(entry.path, entry.handle as FileSystemFileHandle)}
-          onToggleDirectory={(path) => void toggleDirectory(path)}
-          onEntryContextMenu={(event, entry) => void openContext(entry, event)}
-          onRootContextMenu={openRootContext}
-          onNewFile={() => openNewFilePrompt('')}
-          onNewFolder={() => openNewFolderPrompt('')}
-          onRefresh={() => void refreshTree()}
-          onCollapseAll={collapseTree}
-          onOpenChooser={() => setChooserOpen(true)}
-        />
+      <div className={`app-main ${showExplorer ? 'is-full-explorer' : ''}`}>
+        {!showExplorer && (
+          <Explorer
+            workspace={workspace}
+            childrenByPath={childrenByPath}
+            expanded={expanded}
+            activePath={activeTab?.path ?? null}
+            onOpenFile={(entry) => void openFile(entry.path, entry.handle as FileSystemFileHandle)}
+            onToggleDirectory={(path) => void toggleDirectory(path)}
+            onEntryContextMenu={(event, entry) => void openContext(entry, event)}
+            onRootContextMenu={openRootContext}
+            onNewFile={() => openNewFilePrompt('')}
+            onNewFolder={() => openNewFolderPrompt('')}
+            onRefresh={() => void refreshTree()}
+            onCollapseAll={collapseTree}
+            onOpenChooser={() => setChooserOpen(true)}
+          />
+        )}
 
         <main className="workspace-main">
+          {showExplorer ? (
+            <ExplorerView
+              key={workspace!.id}
+              workspace={workspace!}
+              revision={fsRevision}
+              hasOpenTabs={tabs.length > 0}
+              clipboard={clipboard ? { mode: clipboard.mode, path: clipboard.path } : null}
+              onOpenFile={(path, handle) => { void openFile(path, handle); }}
+              onReturnToEditor={() => setExplorerMode(false)}
+              onOpenChooser={() => setChooserOpen(true)}
+              onNewFile={(directory) => openNewFilePrompt(directory)}
+              onNewFolder={(directory) => openNewFolderPrompt(directory)}
+              onRename={(entry) => openRenamePrompt(entry)}
+              onDuplicate={(entry) => void duplicateWithRefresh(entry)}
+              onDownload={(entry) => void downloadEntry(entry)}
+              onCopyPath={(path) => void copyPath(path)}
+              onClipboard={(mode, entry) => copyToInternalClipboard(mode, entry)}
+              onPaste={(directory) => void pasteInto(directory)}
+              onDelete={(entries) => void deleteEntriesWithConfirm(entries)}
+              onRefresh={() => void refreshTree()}
+              onEntryContextMenu={(event, entry, openDirectory) => void openContext(entry, event, openDirectory)}
+            />
+          ) : (
+            <>
           {tabs.length > 0 && (
             <div className="tabbar" role="tablist" aria-label="打开的文件">
               <div className="tabs-scroll">
                 {tabs.map((tab) => (
-                  <div key={tab.id} className={`tab ${tab.id === activeTabId ? 'is-active' : ''}`}>
+                  <div
+                    key={tab.id}
+                    className={`tab ${tab.id === activeTabId ? 'is-active' : ''}`}
+                    title="中键点击关闭标签页"
+                    onMouseDown={(event) => {
+                      if (event.button === 1) {
+                        event.preventDefault();
+                        void requestCloseTab(tab.id);
+                      }
+                    }}
+                    onAuxClick={(event) => {
+                      if (event.button === 1) event.preventDefault();
+                    }}
+                  >
                     <button
                       role="tab"
                       aria-selected={tab.id === activeTabId}
@@ -1322,26 +1416,12 @@ export default function App() {
                 />
               </div>
             </>
-          ) : workspace ? (
-            <div className="workspace-ready">
-              <div className="workspace-ready-icon"><FolderOpen size={44} /></div>
-              <span className="workspace-ready-eyebrow">工作区已就绪</span>
-              <h1>{workspace.name}</h1>
-              <p>从左侧目录树选择文件开始。右键文件或文件夹可以新建、重命名、复制、删除；也可以继续把另一个文件夹拖进页面。</p>
-              <div className="workspace-ready-actions">
-                <button className="btn btn-primary" onClick={() => openNewFilePrompt('')}><FilePlus2 size={16} /> 新建文件</button>
-                <button className="btn btn-ghost" onClick={() => setChooserOpen(true)}><FolderOpen size={16} /> 切换工作区</button>
-              </div>
-              <div className="workspace-ready-tips">
-                <span><strong>Ctrl+S</strong> 保存</span>
-                <span><strong>右键</strong> 文件操作</span>
-                <span><strong>拖拽</strong> 文件夹到页面</span>
-              </div>
-            </div>
           ) : (
             <div className="welcome-scroll">
               <WorkspaceStart variant="welcome" {...recentProps} />
             </div>
+          )}
+            </>
           )}
         </main>
       </div>
@@ -1350,11 +1430,12 @@ export default function App() {
         <div className="status-left">
           <span className="status-pill"><span className="local-dot" /> 本机处理</span>
           <span className="status-item">{workspace ? workspace.name : '尚未打开工作区'}</span>
-          {activeTab && <span className="status-item">/{activeTab.path}</span>}
+          {activeTab && !showExplorer && <span className="status-item">/{activeTab.path}</span>}
         </div>
         <div className="status-right">
           {statusDirtyCount > 0 && <span className="status-unsaved"><AlertTriangle size={13} /> {statusDirtyCount} 个未保存</span>}
           <span className="status-item status-muted">{settingsReady ? '设置已加载' : '正在读取设置…'} · 无上传</span>
+          <span className="status-version">v{appVersion}</span>
           <button className="status-settings" onClick={() => setSettingsOpen(true)}>设置</button>
         </div>
       </footer>

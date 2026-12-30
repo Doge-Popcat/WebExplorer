@@ -172,6 +172,12 @@ export default function XlsxViewer({ tab, mode, onDraftChange }: Props) {
                             event.preventDefault();
                             const next = event.currentTarget.closest('td')?.nextElementSibling?.querySelector('input');
                             (next as HTMLInputElement | null)?.focus();
+                          } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                            event.preventDefault();
+                            const row = event.currentTarget.closest('tr');
+                            const sibling = event.key === 'ArrowDown' ? row?.nextElementSibling : row?.previousElementSibling;
+                            const target = sibling?.querySelectorAll('input')[column - 1] as HTMLInputElement | undefined;
+                            target?.focus();
                           }
                         }}
                       />

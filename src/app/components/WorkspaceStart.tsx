@@ -51,14 +51,14 @@ export default function WorkspaceStart({
           <span className="workspace-action-icon workspace-action-icon-soft"><Sparkles size={22} /></span>
           <span className="workspace-action-copy">
             <strong>进入示例工作区</strong>
-            <span>内置 OPFS 虚拟文件夹：14 个示例文件，不影响本机文件</span>
+            <span>内置 OPFS 虚拟文件夹：16 个示例文件（含 PDF 与 Notebook），不影响本机文件</span>
           </span>
           <span className="workspace-action-arrow">→</span>
         </button>
       </div>
       {variant === 'welcome' && (
         <div className="welcome-privacy">
-          <ShieldCheck size={15} /> 不上传文件 · 不依赖本地端口 · 无遥测
+          <ShieldCheck size={15} /> 不上传文件 · Notebook 内核可选 · 无遥测
         </div>
       )}
 

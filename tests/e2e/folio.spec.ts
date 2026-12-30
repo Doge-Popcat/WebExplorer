@@ -33,7 +33,7 @@ test('demo workspace: welcome, Markdown, links, Rust highlighting and code editi
     await expect(page.locator('.dirty-badge')).toHaveCount(0);
 
     // Close and reopen: save must have written the file, not just cleared the dot.
-    await page.locator('.tab.is-active .tab-close').click();
+    await page.locator('.tab.is-active .tab-main').click({ button: 'middle' });
     await openTreeFile(page, 'hello.js');
     await expect(page.locator('.cm-content')).toContainText('// e2e marker');
 
@@ -150,7 +150,7 @@ test('file operations: rename an open dirty file, create, duplicate, delete, and
     await expect(page.locator('.tab.is-active .tab-name')).toHaveText('已重命名.md');
     await page.keyboard.press('Control+s');
     await expect(page.locator('.dirty-badge')).toHaveCount(0);
-    await page.locator('.tab.is-active .tab-close').click();
+    await page.locator('.tab.is-active .tab-main').click({ button: 'middle' });
     await openTreeFile(page, '已重命名.md');
     await expect(page.locator('.markdown-body')).toContainText('rename me');
 
@@ -190,7 +190,7 @@ test('file operations: rename an open dirty file, create, duplicate, delete, and
     await activeEditor.click();
     await page.keyboard.press('Control+End');
     await page.keyboard.type(' more');
-    await page.locator('.tab.is-active .tab-close').click();
+    await page.locator('.tab.is-active .tab-main').click({ button: 'middle' });
     await expect(page.locator('.modal-panel')).toContainText('关闭未保存的文件');
     await page.locator('.modal-footer .btn', { hasText: '取消' }).click();
     await expect(page.locator('.tab.is-active .tab-name')).toHaveText('已重命名.md');
@@ -321,7 +321,9 @@ test('image and video viewers plus Office round-trips', async () => {
       }),
     ) as { permissions: string[]; host_permissions?: string[] };
     expect(manifest.permissions).toEqual(['storage']);
-    expect(manifest.host_permissions).toBeUndefined();
+    // v0.2.0 adds exactly one narrowly scoped local host permission for the
+    // optional Companion HTTP API; there are no web host permissions.
+    expect(manifest.host_permissions).toEqual(['http://127.0.0.1/*']);
     expect(errors).toEqual([]);
   } finally {
     await context.close();
@@ -339,8 +341,11 @@ test('browser startup opens the workbench automatically and restores the last de
   try {
     expect(second.autoOpened).toBe(true);
     // No click this time: onStartup + restoreLastWorkspace must bring back the demo tree.
-    await expect(second.page.locator('.workspace-name')).toHaveText('示例工作区', { timeout: 20_000 });
-    await expect(second.page.locator('.tree-row').first()).toBeVisible({ timeout: 20_000 });
+    await expect(second.page.locator('.explorer-page')).toBeVisible({ timeout: 20_000 });
+    await expect(second.page.locator('.explorer-page-title')).toContainText('示例工作区');
+    await expect(
+      second.page.locator('.explorer-details-table tbody tr', { hasText: 'README.md' }).first(),
+    ).toBeVisible({ timeout: 20_000 });
     const last = await second.page.evaluate(async () => (await chrome.storage.local.get('folio:lastWorkspace'))['folio:lastWorkspace']);
     expect(last).toEqual({ kind: 'demo' });
     expect(second.errors).toEqual([]);

@@ -74,10 +74,35 @@ export async function launchDesk(options: { profile?: string; headless?: boolean
   return { context, page, errors, profile, autoOpened };
 }
 
-export async function enterDemo(page: Page): Promise<void> {
+/**
+ * Enter the built-in demo. By default we open README.md in the full Explorer
+ * so legacy editor-focused tests get the editor layout + sidebar. Pass
+ * `toEditor = false` to stay in the new full-width Explorer.
+ */
+export async function enterDemo(page: Page, toEditor = true): Promise<void> {
   await page.locator('.workspace-action-card', { hasText: '进入示例工作区' }).click();
-  await expect(page.locator('.tree-row').first()).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator('.workspace-name')).toHaveText('示例工作区');
+  await expect(page.locator('.explorer-page')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.explorer-page-title')).toContainText('示例工作区');
+  const readme = page.locator('.explorer-details-table tbody tr', { hasText: 'README.md' }).first();
+  await expect(readme).toBeVisible({ timeout: 30_000 });
+  if (toEditor) {
+    await readme.dblclick();
+    await expect(page.locator('.sidebar')).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('.markdown-body h1')).toHaveText('Folio Desk 示例工作区');
+  }
+}
+
+/** Open a file from the full Explorer by double-clicking through folders. */
+export async function openViaExplorer(page: Page, folders: string[], fileName: string): Promise<void> {
+  for (const folder of folders) {
+    const row = page.locator('.explorer-details-table tbody tr', { hasText: folder }).first();
+    await expect(row).toBeVisible();
+    await row.dblclick();
+    await expect(page.locator('.explorer-breadcrumb')).toContainText(folder);
+  }
+  const fileRow = page.locator('.explorer-details-table tbody tr', { hasText: fileName }).first();
+  await expect(fileRow).toBeVisible();
+  await fileRow.dblclick();
 }
 
 export async function expandTree(page: Page, name: string): Promise<void> {

@@ -1,0 +1,8 @@
+{
+  "listen": "127.0.0.1:17321",
+  "allowed_origin": "chrome-extension://jchlncoapcmkdcaemjcjdelhenkdgjhl",
+  "python": "python",
+  "kernel_worker": "kernel_worker.py",
+  "workdir": ".",
+  "execute_timeout_seconds": 120
+}

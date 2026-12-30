@@ -22,6 +22,9 @@ fn sanitize(dirty: &str) -> String {
     ammonia::Builder::default()
         .add_tags(&["input"])
         .add_tag_attributes("input", &["type", "checked", "disabled"])
+        // Fenced code blocks carry `language-*` classes. Class names are inert
+        // CSS hooks; allowing them lets highlight.js color code on demand.
+        .add_tag_attributes("code", &["class"])
         .link_rel(Some("noopener noreferrer"))
         .clean(dirty)
         .to_string()
@@ -72,6 +75,12 @@ mod tests {
         assert!(html.contains("<table>"));
         assert!(html.contains("type=\"checkbox\""));
         assert!(html.contains("rel=\"noopener noreferrer\""));
+    }
+
+    #[test]
+    fn keeps_language_classes_on_code_blocks() {
+        let html = render_markdown("```typescript\nconst x: number = 1;\n```", true, false);
+        assert!(html.contains("<pre><code class=\"language-typescript\">"));
     }
 
     #[test]

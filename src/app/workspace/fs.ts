@@ -30,6 +30,11 @@ type MovableHandle = FileSystemHandle & {
   };
 };
 
+type IterableDirectoryHandle = FileSystemDirectoryHandle & {
+  values(): AsyncIterableIterator<FileSystemHandle>;
+  keys(): AsyncIterableIterator<string>;
+};
+
 export function isMoveSupported(handle: FileSystemHandle): boolean {
   return typeof (handle as MovableHandle).move === 'function';
 }
@@ -96,7 +101,7 @@ export async function listDirectory(
   options: { showHidden?: boolean } = {},
 ): Promise<TreeEntry[]> {
   const entries: TreeEntry[] = [];
-  for await (const handle of dir.values()) {
+  for await (const handle of (dir as IterableDirectoryHandle).values()) {
     if (options.showHidden === false && handle.name.startsWith('.')) continue;
     entries.push({
       name: handle.name,
@@ -117,7 +122,7 @@ export async function directoryHasEntry(
   name: string,
 ): Promise<boolean> {
   try {
-    for await (const entry of dir.keys()) {
+    for await (const entry of (dir as IterableDirectoryHandle).keys()) {
       if (entry === name) return true;
     }
   } catch {
@@ -158,14 +163,21 @@ export async function getEntryAt(root: FileSystemDirectoryHandle, path: string):
   }
 }
 
-async function writeBlob(handle: FileSystemFileHandle, data: BlobPart | Blob): Promise<void> {
+type WritePayload = Blob | string | ArrayBuffer;
+
+function toWritePayload(data: string | Blob | ArrayBuffer | Uint8Array): WritePayload {
+  if (typeof data === 'string' || data instanceof Blob || data instanceof ArrayBuffer) return data;
+  // Copying the view guarantees an ArrayBuffer-backed payload that is accepted
+  // by FileSystemWritableFileStream in every Chromium version.
+  const copy = new ArrayBuffer(data.byteLength);
+  new Uint8Array(copy).set(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
+  return copy;
+}
+
+async function writeBlob(handle: FileSystemFileHandle, data: WritePayload): Promise<void> {
   const writable = await handle.createWritable();
   try {
-    if (data instanceof Blob) {
-      await writable.write(data);
-    } else {
-      await writable.write(data);
-    }
+    await writable.write(data);
     await writable.close();
   } catch (error) {
     try {
@@ -181,11 +193,7 @@ export async function writeFile(
   handle: FileSystemFileHandle,
   data: string | Blob | ArrayBuffer | Uint8Array,
 ): Promise<void> {
-  const payload: BlobPart | Blob =
-    data instanceof Blob || typeof data === 'string' || data instanceof ArrayBuffer || ArrayBuffer.isView(data)
-      ? data
-      : String(data);
-  await writeBlob(handle, payload as BlobPart | Blob);
+  await writeBlob(handle, toWritePayload(data));
 }
 
 export async function writeFileAt(
@@ -261,7 +269,7 @@ export async function copyEntry(
   }
   const destination = await destDir.getDirectoryHandle(destName, { create: true });
   const sourceDir = source as FileSystemDirectoryHandle;
-  for await (const child of sourceDir.values()) {
+  for await (const child of (sourceDir as IterableDirectoryHandle).values()) {
     await copyEntry(child, destination);
   }
   return destination;

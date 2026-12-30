@@ -89,11 +89,11 @@ export async function touchWorkspaceRecord(id: string): Promise<void> {
 }
 
 export async function removeWorkspaceRecord(id: string): Promise<void> {
-  await withStore<IDBValidKey>('readwrite', (store) => store.delete(id));
+  await withStore<IDBValidKey>('readwrite', (store) => store.delete(id) as unknown as IDBRequest<IDBValidKey>);
 }
 
 export async function clearWorkspaceRecords(): Promise<void> {
-  await withStore<IDBValidKey>('readwrite', (store) => store.clear());
+  await withStore<IDBValidKey>('readwrite', (store) => store.clear() as unknown as IDBRequest<IDBValidKey>);
 }
 
 export type LastWorkspace = { kind: 'demo' } | { kind: 'local'; id: string };

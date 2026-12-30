@@ -184,3 +184,53 @@ type OpenTab = {
 | Rust 仅承担 Markdown 核心 | UI/FS/Office 生态在 TS 更成熟；安全关键的 HTML 生成放 Rust，满足可测试、无 unsafe 的偏好 |
 | Office 用浏览器库的“基础编辑”而非 LibreOffice 集成 | 保持“不弹窗、不装服务、离线”的约束；保真度限制写入 UI 和文档 |
 | 标签切换卸载 viewer | 控制内存上限；内存不为后台标签常驻 |
+
+## 12. 实施后更新（2026-12-30，v0.1.0）
+
+本节记录最终实现相对开发前设计的变化与落地细节，以上设计基线仍保留用于追溯。
+
+### 12.1 实际代码位置
+
+- 项目根目录就是 GitHub `WebExplorer` 仓库根（不再是外层再套一个未命名的文件夹）。实际结构见 [README](../README.md#目录结构实际) 与 [开发日志](04-development-log.md)。
+- `src/app/App.tsx` 是唯一的状态编排层：工作区/树、标签、文件 CRUD、对话框、拖放、Ctrl+S、自动保存、主题应用、剪贴板。
+- `src/app/lib/` 的纯函数负责路径与链接规范化、类型/语言识别、XLSX 单元格值解析，均有 Vitest 单测。
+- `src/app/workspace/fs.ts` 是 File System Access 原语层；`recent.ts` 存句柄/上次工作区；`demo.ts` 在 OPFS 中生成示例工作区。
+
+### 12.2 实际查看器与加载方式
+
+| 类型 | 实际实现 | 加载/资源策略 |
+|---|---|---|
+| Markdown | `MarkdownViewer` → Rust `folio_md_engine` WASM（pulldown-cmark + ammonia）；渲染后用 DOM 遍历重写相对图片/链接；heading 自动 slug 做页内锚点 | `React.lazy` + `init()` 首次打开 md 才加载 WASM；高亮库按需 |
+| HTML | `HtmlViewer`：无脚本时 `srcdoc` + 剥离 `<script>` + `sandbox=""`；脚本开启时使用 `sandbox-html.html` sandbox 页面，经 `postMessage` 接收 HTML，文档内脚本在无扩展权限的 opaque origin 中运行 | 静态/动态 iframe 用不同 React key，防止复用导致协议监听/状态异常；`onLoad` 作为 ready 兜底 |
+| 文本/代码 | CodeMirror 6；基础扩展 + 按扩展名动态 import 语言包；`@codemirror/legacy-modes` 补 Shell/PowerShell/TOML | TextViewer 单独 chunk；语言包懒加载；切换标签实例销毁 |
+| 图片/SVG | `<img>` + object URL，zoom/rotate/checker；SVG 在编辑模式使用 CodeMirror XML，切换到图像时 blob 取当前 text buffer（不仅是磁盘旧文件） | 切标签 revoke object URL |
+| 视频/音频 | 原生 `<video>/<audio>` object URL；失败时解释 Edge 编解码限制 | 无 ffmpeg/PotPlayer 依赖；设置可控制自动播放 |
+| DOCX | `DocxViewer`：`docx-preview.renderAsync` 阅读；编辑模式 `mammoth.convertToHtml`（官方浏览器 bundle 动态 `<script>` 加载）→ contenteditable → `docx` 重建；保存前二次警告确认 | docx-preview 在打开 docx 时动态 import；mammoth 在首次切编辑时加载；`docx` 仅保存时加载 |
+| XLSX | `XlsxViewer`：ExcelJS 动态 import；`tab.draft.edits` 保存可序列化的单元格编辑（`sheetId:row:col → raw`）；关闭/切标签后可从原始 bytes + edits 重建 | ExcelJS（约 937 KB min）只在打开 xlsx 时加载；网格 200×40 上限 |
+| PPTX | `PptxViewer` + `pptxOps`：JSZip 解析 OOXML，近似画布（纯色背景、文本框、字号/颜色/对齐/锚点）；编辑已有文本节点存 `slidePath#nodeIndex → text`；保存仅替换对应 `<a:t>` 并重新压缩，不改其他部件 | JSZip 仅在打开 pptx 时加载；没有图片/图表/动画/母版高保真 |
+
+### 12.3 文件操作实际行为
+
+- `renameEntry` / `moveEntry` 优先尝试原生 `FileSystemHandle.move()`；若浏览器不支持或抛非权限类错误，回退到递归复制后删除。跨目录复制用 `file.stream().pipeTo(writable)`；目标已存在时抛 `EntryExistsError`，不静默覆盖。
+- 重命名/移动后，`handlePathChange()` 重新解析受影响标签页的句柄并改写路径，同时把 `expanded` 集合映射到新路径；删除路径下已打开的标签会被关闭（若有脏修改在删除确认中明确警示）。
+- 当前文件树没有虚拟滚动；复制/移动超大目录可能较慢，有 busy 提示，但没有取消按钮。
+- 编辑设置草稿：`SettingsDialog` 的 `draft` 仅存在于组件 state；只有 `saveSettingsFromDialog` 调用 `chrome.storage.local.set`。`settingsReady` 仅用于状态栏提示，不写工作区。
+
+### 12.4 设置最终字段
+
+`autoOpenOnStartup`、`restoreLastWorkspace`、`theme`(system/light/dark)、`accent`(ink/teal/amber/rose)、`editorFontSize`(11–24)、`tabSize`(2/4/8)、`wordWrap`、`lineNumbers`、`closeBrackets`、`highlightActiveLine`、`autoSave`（仅文本类，1.2s 空闲）、`markdownBreaks`、`markdownRawHtml`、`markdownHighlight`、`htmlScripts`、`videoAutoplay`、`confirmDelete`。`normalizeSettings` 对损坏值逐字段回退默认值。
+
+### 12.5 安全设计落地
+
+- manifest 权限最终只有 `storage`；无 host permissions、无 `tabs` 权限（用 `chrome.runtime.getContexts` 查找已打开工作台）；固定扩展 public key 使 ID 稳定为 `jchlncoapcmkdcaemjcjdelhenkdgjhl`。
+- 扩展页 CSP：`script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; base-uri 'self'; form-action 'self'`。sandbox CSP 允许内联用户脚本，但页面为 MV3 sandbox page，无扩展 API。
+- Markdown WASM crate `#![forbid(unsafe_code)]`；Rust 原始 HTML 过滤 + ammonia 白名单；随后 JS 侧通过 `template.innerHTML` 前对相对图片/链接做重写。因安全消毒器默认移除 `class`，已显式允许 `code` 的 `class`（用于 language-* 高亮）并加单测。
+
+### 12.6 内存结论修订
+
+设计里“关闭标签即释放”准确表述为：**查看器 DOM/组件与 object URL 会卸载/撤销，但浏览器对动态 import 的 JS 模块缓存无法被页面卸载**。实测从欢迎页开启到打开 Office 后 JS 堆仍为个位数 MB；强制 GC 可回收大部分临时对象。不要向用户宣称“关闭后进程内存立即回到打开前”；见 [测试报告](06-test-report.md#3-按需加载与内存抽样)。
+
+### 12.7 未进入本版本的架构项
+
+- Native Messaging 伴随程序 / `potplayer://` 调用、ffmpeg.wasm：未实现，当前仅在路线图中；浏览器内无绝对路径和无本地进程权限是硬约束。
+- 终端/PowerShell/Vim 集成：仍为后续 P3 调研项，不存在隐藏的命令执行/本地端口。

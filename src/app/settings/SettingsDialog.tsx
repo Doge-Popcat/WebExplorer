@@ -1,0 +1,309 @@
+import { useId, useState, type ReactNode } from 'react';
+import {
+  Code2,
+  DatabaseBackup,
+  Eye,
+  Monitor,
+  Moon,
+  Palette,
+  Rocket,
+  RotateCcw,
+  Save,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sun,
+} from 'lucide-react';
+import {
+  DEFAULT_SETTINGS,
+  normalizeSettings,
+  type Accent,
+  type Settings,
+} from '../../shared/settings';
+import Modal from '../components/Modal';
+
+interface Props {
+  settings: Settings;
+  onClose: () => void;
+  onSave: (settings: Settings) => Promise<Settings | void>;
+}
+
+type SectionId = 'startup' | 'appearance' | 'editor' | 'render' | 'safety';
+
+const SECTIONS: Array<{ id: SectionId; label: string; icon: ReactNode }> = [
+  { id: 'startup', label: '启动', icon: <Rocket size={16} /> },
+  { id: 'appearance', label: '外观', icon: <Palette size={16} /> },
+  { id: 'editor', label: '编辑器', icon: <Code2 size={16} /> },
+  { id: 'render', label: '渲染与媒体', icon: <Eye size={16} /> },
+  { id: 'safety', label: '安全与交互', icon: <ShieldCheck size={16} /> },
+];
+
+function Toggle({
+  checked,
+  onChange,
+  label,
+  description,
+  disabled,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  label: string;
+  description?: string;
+  disabled?: boolean;
+}) {
+  return (
+    <label className={`setting-toggle ${disabled ? 'is-disabled' : ''}`}>
+      <span className="setting-toggle-text">
+        <span className="setting-label">{label}</span>
+        {description && <span className="setting-desc">{description}</span>}
+      </span>
+      <input
+        type="checkbox"
+        className="switch-input"
+        checked={checked}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.checked)}
+      />
+      <span className="switch-track" aria-hidden="true"><span className="switch-thumb" /></span>
+    </label>
+  );
+}
+
+function ChoiceGroup<T extends string | number>({
+  value,
+  options,
+  onChange,
+  label,
+}: {
+  value: T;
+  options: Array<{ value: T; label: ReactNode; title?: string }>;
+  onChange: (value: T) => void;
+  label: string;
+}) {
+  return (
+    <div className="choice-group" role="group" aria-label={label}>
+      {options.map((option) => (
+        <button
+          key={String(option.value)}
+          type="button"
+          title={option.title}
+          aria-pressed={value === option.value}
+          className={`choice-pill ${value === option.value ? 'is-active' : ''}`}
+          onClick={() => onChange(option.value)}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export default function SettingsDialog({ settings, onClose, onSave }: Props) {
+  // Draft copy: nothing here touches chrome.storage or workspace files until Save.
+  const [draft, setDraft] = useState<Settings>({ ...settings });
+  const [section, setSection] = useState<SectionId>('startup');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const inputId = useId();
+  const dirty = JSON.stringify(draft) !== JSON.stringify(settings);
+  const changedCount = (Object.keys(DEFAULT_SETTINGS) as Array<keyof Settings>).filter(
+    (key) => draft[key] !== settings[key],
+  ).length;
+
+  function update<K extends keyof Settings>(key: K, value: Settings[K]): void {
+    setDraft((current) => ({ ...current, [key]: value }));
+    setError('');
+  }
+
+  async function save(): Promise<void> {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await onSave(normalizeSettings(draft));
+      onClose();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : '保存设置失败');
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      title="设置"
+      size="lg"
+      onClose={() => {
+        if (!busy) onClose();
+      }}
+      busy={busy}
+      footer={
+        <div className="settings-footer">
+          <span className="settings-draft-state">
+            {dirty ? `草稿有 ${changedCount} 项修改，尚未保存` : '当前未修改任何设置'}
+          </span>
+          <div className="settings-footer-actions">
+            <button className="btn btn-ghost" onClick={onClose} disabled={busy}>取消</button>
+            <button className="btn btn-primary" onClick={() => void save()} disabled={busy}>
+              <Save size={15} /> {busy ? '正在保存…' : '保存设置'}
+            </button>
+          </div>
+        </div>
+      }
+    >
+      <div className="settings-layout">
+        <nav className="settings-nav" aria-label="设置分类">
+          {SECTIONS.map((item) => (
+            <button
+              key={item.id}
+              className={`settings-nav-item ${section === item.id ? 'is-active' : ''}`}
+              onClick={() => setSection(item.id)}
+            >
+              {item.icon}<span>{item.label}</span>
+            </button>
+          ))}
+          <div className="settings-nav-note">
+            <SlidersHorizontal size={15} />
+            <span>只有点击“保存设置”才会写入。关闭、取消或按 Esc 都不会生效，也不会修改工作区文件。</span>
+          </div>
+        </nav>
+        <div className="settings-content">
+          {section === 'startup' && (
+            <div className="settings-section">
+              <h3><Rocket size={17} /> 启动</h3>
+              <p className="settings-intro">扩展的 Service Worker 很轻量，由浏览器按需唤醒，不依赖固定端口或后台 HTTP 服务。</p>
+              <Toggle
+                label="浏览器启动时自动打开 Folio Desk"
+                description="由 chrome.runtime.onStartup 触发；已有工作台标签时不会重复创建，而是聚焦它。"
+                checked={draft.autoOpenOnStartup}
+                onChange={(value) => update('autoOpenOnStartup', value)}
+              />
+              <Toggle
+                label="启动时尝试恢复上次工作区"
+                description="示例工作区可直接恢复；本机文件夹若能确认已有读写权限则自动打开；若浏览器要求重新授权，会要你手动点击，无法绕过。"
+                checked={draft.restoreLastWorkspace}
+                onChange={(value) => update('restoreLastWorkspace', value)}
+              />
+            </div>
+          )}
+          {section === 'appearance' && (
+            <div className="settings-section">
+              <h3><Palette size={17} /> 外观与编辑器排版</h3>
+              <div className="setting-row">
+                <div><div className="setting-label">主题</div><div className="setting-desc">跟随系统时会即时响应系统明暗变化。</div></div>
+                <ChoiceGroup
+                  label="主题"
+                  value={draft.theme}
+                  onChange={(value) => update('theme', value)}
+                  options={[
+                    { value: 'system', label: <><Monitor size={14} /> 系统</> },
+                    { value: 'light', label: <><Sun size={14} /> 浅色</> },
+                    { value: 'dark', label: <><Moon size={14} /> 深色</> },
+                  ]}
+                />
+              </div>
+              <div className="setting-row">
+                <div><div className="setting-label">强调色</div><div className="setting-desc">用于按钮、选中状态与链接。</div></div>
+                <div className="accent-choices" role="group" aria-label="强调色">
+                  {(['ink', 'teal', 'amber', 'rose'] as Accent[]).map((accent) => (
+                    <button
+                      key={accent}
+                      className={`accent-swatch accent-${accent} ${draft.accent === accent ? 'is-active' : ''}`}
+                      aria-label={`强调色 ${accent}`}
+                      aria-pressed={draft.accent === accent}
+                      onClick={() => update('accent', accent)}
+                    ><span /></button>
+                  ))}
+                </div>
+              </div>
+              <div className="setting-row">
+                <label htmlFor={`${inputId}-font`} className="setting-label">
+                  编辑器字号：<strong>{draft.editorFontSize}px</strong>
+                  <div className="setting-desc">只影响编辑器，不改变浏览器网页缩放。</div>
+                </label>
+                <input
+                  id={`${inputId}-font`}
+                  type="range"
+                  min={11}
+                  max={24}
+                  step={1}
+                  value={draft.editorFontSize}
+                  onChange={(event) => update('editorFontSize', Number(event.target.value))}
+                />
+              </div>
+              <div className="setting-row">
+                <div><div className="setting-label">缩进宽度</div><div className="setting-desc">Tab 键与自动缩进按空格数计算。</div></div>
+                <ChoiceGroup
+                  label="缩进宽度"
+                  value={draft.tabSize}
+                  onChange={(value) => update('tabSize', value as Settings['tabSize'])}
+                  options={[
+                    { value: 2, label: '2 空格' },
+                    { value: 4, label: '4 空格' },
+                    { value: 8, label: '8 空格' },
+                  ]}
+                />
+              </div>
+              <Toggle label="自动换行" description="长代码行在编辑器宽度内折行。" checked={draft.wordWrap} onChange={(value) => update('wordWrap', value)} />
+              <Toggle label="显示行号" checked={draft.lineNumbers} onChange={(value) => update('lineNumbers', value)} />
+              <Toggle label="高亮当前行" checked={draft.highlightActiveLine} onChange={(value) => update('highlightActiveLine', value)} />
+            </div>
+          )}
+          {section === 'editor' && (
+            <div className="settings-section">
+              <h3><Code2 size={17} /> 编辑器</h3>
+              <Toggle
+                label="括号 / 引号自动闭合"
+                description="同时启用语言包提供的自动补全提示；可用 Esc 关闭提示。"
+                checked={draft.closeBrackets}
+                onChange={(value) => update('closeBrackets', value)}
+              />
+              <Toggle
+                label="空闲时自动保存"
+                description="仅对文本、代码、Markdown、HTML、SVG 生效，停止输入约 1.2 秒后写回原文件。Office 文档仍需手动保存。"
+                checked={draft.autoSave}
+                onChange={(value) => update('autoSave', value)}
+              />
+              <div className="settings-tip">
+                语法高亮、缩进、括号匹配、搜索和撤销/重做始终可用；语言包按文件扩展名动态加载。输入 `Ctrl+S` 可随时保存。
+              </div>
+            </div>
+          )}
+          {section === 'render' && (
+            <div className="settings-section">
+              <h3><Eye size={17} /> 渲染与媒体</h3>
+              <Toggle label="Markdown：单个换行转为换行" description="模仿 GFM 的硬换行行为；关闭则使用标准 CommonMark 规则。" checked={draft.markdownBreaks} onChange={(value) => update('markdownBreaks', value)} />
+              <Toggle label="Markdown：允许原始 HTML（经消毒）" description="由 Rust 端 ammonia 白名单清洗后输出；脚本、事件处理器和 javascript: 链接始终被移除。" checked={draft.markdownRawHtml} onChange={(value) => update('markdownRawHtml', value)} />
+              <Toggle label="Markdown：代码块语法高亮" description="仅在文档包含带语言标注的代码围栏时加载 highlight.js。" checked={draft.markdownHighlight} onChange={(value) => update('markdownHighlight', value)} />
+              <Toggle label="HTML：允许预览运行脚本" description="默认关闭。开启时预览在 Manifest V3 sandbox 页面中运行：独立 opaque origin，没有扩展 API 权限，但仍可执行该 HTML 的脚本。" checked={draft.htmlScripts} onChange={(value) => update('htmlScripts', value)} />
+              <Toggle label="视频 / 音频自动播放" description="受浏览器自动播放策略限制；默认关闭，点击播放更可靠。" checked={draft.videoAutoplay} onChange={(value) => update('videoAutoplay', value)} />
+            </div>
+          )}
+          {section === 'safety' && (
+            <div className="settings-section">
+              <h3><ShieldCheck size={17} /> 安全与交互</h3>
+              <Toggle label="删除前要求确认" description="关闭后右键删除会立即执行。文件系统 API 的删除不进回收站，强烈建议保持开启。" checked={draft.confirmDelete} onChange={(value) => update('confirmDelete', value)} />
+              <div className="settings-tip settings-tip-warn">
+                <strong>关于数据安全：</strong>所有文件都在本机处理，没有任何上传。项目没有遥测、账号或远程脚本。删除、重命名会直接作用于你授权的工作区文件夹，请先备份重要文件。
+              </div>
+              <div className="settings-reset-card">
+                <div>
+                  <strong>恢复默认值</strong>
+                  <p>只会修改这份设置草稿；点击“取消”仍然不生效。若确定恢复，还需点击“保存设置”。</p>
+                </div>
+                <button
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => setDraft({ ...DEFAULT_SETTINGS })}
+                >
+                  <RotateCcw size={14} /> 填入默认值
+                </button>
+              </div>
+              <div className="settings-tip">
+                <DatabaseBackup size={15} /> 设置保存在 chrome.storage.local 的独立记录中，不写入工作区内的文件；最近工作区句柄另存于 IndexedDB。
+              </div>
+            </div>
+          )}
+          {error && <div className="dialog-error settings-error">{error}</div>}
+        </div>
+      </div>
+    </Modal>
+  );
+}

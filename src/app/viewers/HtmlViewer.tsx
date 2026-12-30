@@ -1,9 +1,20 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { OpenTab } from '../types';
 
 interface Props {
   tab: OpenTab;
   scriptsEnabled: boolean;
+}
+
+/** Static preview: strip script elements so the sandboxed iframe stays quiet in DevTools. */
+function withoutScripts(source: string): string {
+  try {
+    const doc = new DOMParser().parseFromString(source, 'text/html');
+    doc.querySelectorAll('script').forEach((node) => node.remove());
+    return `<!doctype html>\n${doc.documentElement.outerHTML}`;
+  } catch {
+    return source;
+  }
 }
 
 /**
@@ -17,6 +28,7 @@ export default function HtmlViewer({ tab, scriptsEnabled }: Props) {
   const [error, setError] = useState('');
   const html = tab.text ?? '';
   const sandboxErrorRef = useRef<string>('');
+  const staticHtml = useMemo(() => (scriptsEnabled ? html : withoutScripts(html)), [html, scriptsEnabled]);
 
   useEffect(() => {
     setReady(false);
@@ -50,10 +62,11 @@ export default function HtmlViewer({ tab, scriptsEnabled }: Props) {
           <span className="preview-dot" /> 安全预览：脚本已禁用
         </div>
         <iframe
+          key="folio-html-static"
           className="html-preview-frame"
           title={`HTML 预览：${tab.name}`}
           sandbox=""
-          srcDoc={html}
+          srcDoc={staticHtml}
           referrerPolicy="no-referrer"
         />
       </div>
@@ -69,6 +82,7 @@ export default function HtmlViewer({ tab, scriptsEnabled }: Props) {
         {error && <span className="preview-error">{error}</span>}
       </div>
       <iframe
+        key="folio-html-sandbox"
         ref={frameRef}
         className="html-preview-frame"
         title={`HTML 脚本预览：${tab.name}`}
@@ -76,6 +90,10 @@ export default function HtmlViewer({ tab, scriptsEnabled }: Props) {
         sandbox="allow-scripts allow-forms allow-modals allow-popups"
         referrerPolicy="no-referrer"
         onError={() => setError('沙箱页面加载失败')}
+        // The sandbox module script has already attached its message listener by
+        // the time the load event fires. Using onLoad closes the race where the
+        // page posts "ready" before React's passive effect subscribes.
+        onLoad={() => setReady(true)}
       />
     </div>
   );

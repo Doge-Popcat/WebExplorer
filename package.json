@@ -5,16 +5,16 @@
   "description": "Folio Desk — a local-first file workspace inside Microsoft Edge",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "node scripts/run-tool.mjs vite/bin/vite.js",
     "typecheck": "tsc --noEmit",
-    "build": "tsc --noEmit && vite build",
+    "build": "node scripts/run-tool.mjs typescript/bin/tsc --noEmit && node scripts/run-tool.mjs vite/bin/vite.js build",
     "build:wasm": "node scripts/build-wasm.mjs",
     "icons": "node scripts/make-icons.mjs",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "test:e2e": "playwright test",
-    "verify": "npm run typecheck && npm run test && npm run build",
-    "package": "node scripts/package.mjs"
+    "test": "node scripts/run-tool.mjs vitest/vitest.mjs run",
+    "test:watch": "node scripts/run-tool.mjs vitest/vitest.mjs",
+    "test:e2e": "node scripts/run-tool.mjs @playwright/test/cli.js test",
+    "verify": "npm run build && npm test",
+    "package": "npm run build && node scripts/package.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.19.0",

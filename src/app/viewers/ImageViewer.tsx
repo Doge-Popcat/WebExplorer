@@ -36,10 +36,24 @@ export default function ImageViewer({ tab }: Props) {
     setRotation(0);
     (async () => {
       try {
-        const file = tab.file ?? (await tab.handle.getFile());
-        if (cancelled) return;
         const ext = tab.name.split('.').pop()?.toLowerCase() ?? '';
-        const typed = file.type ? file : new Blob([file], { type: MIME[ext] ?? 'application/octet-stream' });
+        // SVG doubles as an editable text file. In image mode prefer the live
+        // text buffer so switching from source editing to image shows the edit.
+        const typed: Blob = ext === 'svg' && tab.text !== undefined
+          ? new Blob([tab.text], { type: 'image/svg+xml' })
+          : (() => {
+              const source = tab.file;
+              return source && source.type ? source : new Blob([tab.file ?? new Uint8Array()], { type: MIME[ext] ?? 'application/octet-stream' });
+            })();
+        if (!tab.file && (ext !== 'svg' || tab.text === undefined)) {
+          const file = await tab.handle.getFile();
+          if (cancelled) return;
+          const nextUrl = URL.createObjectURL(file.type ? file : new Blob([file], { type: MIME[ext] ?? 'application/octet-stream' }));
+          urlRef.current = nextUrl;
+          setUrl(nextUrl);
+          return;
+        }
+        if (cancelled) return;
         const nextUrl = URL.createObjectURL(typed);
         urlRef.current = nextUrl;
         setUrl(nextUrl);

@@ -87,7 +87,7 @@ describe('file names and copies', () => {
   it('formats sizes and relative paths', () => {
     expect(formatBytes(0)).toBe('0 B');
     expect(formatBytes(2048)).toBe('2.0 KB');
-    expect(relativePathFrom('docs/sub', 'docs/a.md')).toBe('../../docs/a.md');
+    expect(relativePathFrom('docs/sub', 'docs/a.md')).toBe('../a.md');
     expect(relativePathFrom('', 'a.md')).toBe('a.md');
   });
 });

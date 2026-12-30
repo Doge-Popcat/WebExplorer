@@ -1,0 +1,138 @@
+# Folio Desk v0.1.0 测试报告
+
+> 测试日期：2026-12-30（Asia/Shanghai）  
+> 被测构建：`dist/`（Vite 7.3.8 生产构建）  
+> 浏览器：Microsoft Edge 159.0.4402.78（Chromium）  
+> 原生产物：`release/folio-desk-0.1.0.zip`
+
+## 1. 自动测试结果
+
+| 层级 | 命令 | 结果 |
+|---|---|---|
+| Rust 单元测试（`folio-md-engine`） | `npm run build:wasm`（内部 `cargo test`） | **7 passed, 0 failed**；另 doc-test 0 |
+| TypeScript | `npm run build` 中 `tsc --noEmit` | 通过 |
+| Vitest | `npm test` | **4 文件 / 31 tests passed** |
+| Playwright E2E | `npm run test:e2e` | **5 passed**，运行耗时 33.6s，1 worker，Edge 159，独立临时 profile |
+| 生产构建 | `npm run build` | 通过；dist 约 5.5 MB（含 Office 引擎和示例）；WASM 约 1.10 MB |
+
+Vitest 覆盖：工作区相对路径规范化（阻止 `..` 逃逸）、Markdown 相对链接解析（中文/空格 URL 编码、外部协议、锚点）、Windows 名称校验、副本命名、文件类型路由/语言 key、设置归一化/不修改输入草稿、XLSX 行列编号（含 AA/ZZZ）、公式/数字/字符串解析、ExcelJS 值显示。
+
+Rust 单测覆盖：基本 Markdown、表格/任务列表/外链、Rust 原始 HTML 过滤、ammonia 消毒（script/onerror/onclick 不保留）、`javascript:` 链接清除、硬换行开关、代码块 `language-*` class 保留。
+
+### 1.1 Playwright E2E 场景（全部通过）
+
+1. **demo workspace: welcome, Markdown, links, Rust highlighting and code editing**
+   - 欢迎页渲染；进入内置 14 文件示例。
+   - 展开目录树、打开 `docs/guide.md`；点击“Markdown 功能展示”相对链接打开 `docs/markdown-lab.md`。
+   - Markdown 中两个围栏代码块被 Rust 渲染并由 highlight.js 高亮，恶意 `<script>` 不存在；相对 SVG 图片加载（naturalWidth > 0）。
+   - 打开 `src/hello.js`，CodeMirror 出现语法着色 span；追加注释，dirty 标记出现；Ctrl+S 后消失；关闭并重新打开，内容仍在磁盘上。
+   - Markdown 阅读→编辑→追加段落→Ctrl+S→阅读，修改可见。
+2. **settings are draft-only until saved; HTML preview switches sandbox safely**
+   - HTML 默认阅读：iframe `sandbox=""`，脚本未执行（点击按钮无反应）。
+   - 设置中改“深色”后点取消：DOM 主题、`chrome.storage.local` 均不变；重开设置仍为系统主题。
+   - 改深色 + 开启“HTML 预览允许脚本”并保存：主题立即变化、storage 有值。
+   - 阅读模式切换为 sandbox 页面 iframe；文档内脚本真正运行（状态从“脚本尚未运行”变为“脚本运行成功：你点了 1 次。”），sandbox 含 `allow-scripts`。
+3. **file operations: rename an open dirty file, create, duplicate, delete, and dirty-close prompt**
+   - 新建 Markdown 文件→切编辑→输入（脏）→右键重命名为中文名→已打开标签页的路径/句柄更新→Ctrl+S 保存→关闭再开内容仍在。
+   - 右键目录新建文件夹；根目录新建 HTML；创建副本（`- 副本`）；永久删除二次确认后消失。
+   - 脏标签关闭：取消保留标签；再次关闭选择“不保存”后标签消失。
+   - 内部剪贴板：剪切文件→移动至文件夹→根目录源消失、目标文件夹内可见、打开标签路径更新。
+4. **image and video viewers plus Office round-trips**
+   - PNG 图片加载（1280×800）、放大/适应按钮；SVG 显示。
+   - MP4 视频 metadata 加载（videoWidth>0, duration>1s），`play()` 后 currentTime 前进、无 error。
+   - XLSX：阅读只读；编辑 B2 12000→13000 保存；关闭/重新打开仍为 13000，公式 `=SUM(B2:D2)` 保留；切换“说明”工作表后 A1 为“Folio Desk 预算工作簿”。
+   - DOCX：docx-preview 阅读；切换基础编辑，替换为包含标题/粗体/斜体/列表的 HTML；保存出现覆盖警告确认；确认后写回；切回阅读显示新内容。
+   - PPTX：3 张缩略图、近似画布文本；编辑第一个文本片段为“自动化保存标题”，保存、关闭、重开仍显示新标题。
+   - 清单检查：`permissions` 仅为 `["storage"]`，无 `host_permissions`。
+5. **browser startup opens the workbench automatically and restores the last demo workspace**
+   - 首次启动由扩展自动打开页面（`autoOpened=true`），进入示例。
+   - 关闭浏览器；用同一隔离 profile 重启：`onStartup` 再次自动打开页面，无需点击即恢复示例目录树，`lastWorkspace={kind:'demo'}`，控制台无异常。
+
+> 测试说明：在静态 HTML（无脚本 sandbox）中用 Playwright `frameLocator` 点击内部元素时，Playwright 会向该 frame 注入辅助脚本，浏览器因此打印 “Blocked script execution in 'about:srcdoc'”。这是测试工具注入被安全 sandbox 拦截的日志，不是应用脚本错误；该场景断言中仅排除了这一条已知测试工具日志（应用自身的 script 已被 `withoutScripts` 剥离）。动态 sandbox 页面场景没有该噪声。
+
+## 2. 桌面实测（CUA 控制可见 Edge 159 窗口）
+
+自动化使用临时 profile；桌面实测使用另一个独立 profile，未读写用户的日常 Edge 配置。测试文件夹为 `.tmp/desktop-test-folder`（由内置示例复制，真实磁盘路径），不是用户的真实文档。
+
+### 2.1 真实本机文件夹操作
+
+- 点击“打开文件夹”→ 系统文件夹选择框（标题“选择此网站可以保存更改的位置”）→ 通过 UIA 填入真实路径并点击“选择文件夹”→ Edge 权限气泡“允许此站点编辑文件?”→ 点击“允许”。
+- 结果：左侧出现 `desktop-test-folder` 真实目录树（assets/docs/office/src、`欢迎.md`、`笔记.txt`）；顶部 breadcrumb 与状态栏都显示本机文件夹。
+- 鼠标单击 `docs` 展开；再次确认可折叠/展开；点击 `guide.md` 进入 Markdown 渲染页面；点击页内相对链接“Markdown 功能展示”打开 `markdown-lab.md`，Rust 代码高亮正常。
+- 对 `笔记.txt` 右键：上下文菜单完整可见（打开、新建文件/文件夹、重命名、创建副本、复制到内部剪贴板、剪切、复制相对路径、下载副本、刷新、删除）。
+- 选择“重命名”，输入中文名 `桌面实测-重命名.txt`，窗口 toast “已重命名为…”，目录树立即更新；PowerShell 读取真实目录确认 `笔记.txt` 已改名为 `桌面实测-重命名.txt`。
+- 点击打开 `桌面实测-重命名.txt`，CodeMirror 显示内容；键盘输入 `桌面实测：编辑并保存成功。`，出现未保存圆点/保存按钮；按 Ctrl+S 后出现“已保存”toast；PowerShell 读取真实磁盘文件，**新内容确实写入**（162 字节，原 128 字节），终端输出含该新增中文行。
+- 点击布局新建文件 `桌面新建.md`→ 在真实目录创建并打开；右键→删除→出现“永久删除文件?”确认框（明确不进 Windows 回收站）→ 点击“永久删除”→ toast、标签页关闭；PowerShell 确认文件已从真实目录删除。
+- 打开 `assets/风景插画.png`：图片查看器显示 actual 1280×800，含缩放、适应、1:1、旋转、透明网格控件。
+- 打开 `assets/花朵示例.mp4`：浏览器原生播放器显示视频首帧，时长 0:00/0:05；点击播放后进度变 0:01/0:05，暂停/播放状态正常。
+- 打开 `office/预算表.xlsx`：ExcelJS 表格在真实本地文件夹中加载，多 sheet 与公式显示正常。
+
+### 2.2 拖拽文件夹验证
+
+CUA 在本会话报告的 `systemInput=false`，不允许跨窗口合成系统级鼠标拖拽；因此实际“从资源管理器按住拖到 Edge”的手势改用 Chrome DevTools Protocol `Input.dispatchDragEvent` 完成：
+
+- 在**可见的 headed Edge 159**（独立 `drag-profile`）中加载扩展工作台；
+- 向页面发送 `dragEnter`/`dragOver`/`drop`，`data.files=[真实磁盘路径 desktop-test-folder]`；
+- 页面 `DataTransferItem.getAsFileSystemHandle()` 收到 `kind='directory'` 的真实句柄；
+- Edge 随后弹出权限气泡“是否将所做更改保存到 desktop-test-folder?”；**通过 CUA 桌面点击“保存更改”**；
+- 结果：工作区自动加载，目录树为 `assets/docs/office/src/欢迎.md/桌面实测-重命名.txt`，toast 显示“已打开工作区：desktop-test-folder”；脚本等待窗口检测到成功。
+
+结论：应用的 drop → 句柄 → 授权 → 目录树链路在可见 Edge 中有效。未执行物理鼠标从 Explorer 跨窗口拖拽（受工具系统输入权限限制），建议用户首次使用时按 README 方式实际拖一次确认系统交互。截图：`15-drop-permission-prompt.png`、`16-drag-drop-workspace.png`。
+
+### 2.3 桌面截图（`docs/screenshots/desktop/`）
+
+| 文件 | 内容 |
+|---|---|
+| 01-local-workspace-opened.png | 真实本机文件夹授权后工作区 |
+| 02-local-markdown-guide.png | 真实文件夹 Markdown 渲染 |
+| 03-local-markdown-lab-highlight.png | 相对链接跳转后的 Markdown 高亮 |
+| 04-local-context-menu.png | 可见 Edge 中的右键菜单 |
+| 05-local-rename-dialog.png | 重命名对话框 |
+| 06-renamed-on-disk.png | 重命名后的目录树与 toast |
+| 07-local-text-editor-dirty.png | 编辑真实 txt，未保存标记 |
+| 08-local-text-saved.png | Ctrl+S 保存成功 |
+| 09-local-image-viewer.png | 真实 PNG 查看器 |
+| 10-local-video-ready.png / 11-local-video-playing.png | 真实 MP4 加载/播放 |
+| 12-local-xlsx-open.png | 真实 XLSX 表格编辑器 |
+| 13-new-file-in-local-folder.png | 在真实文件夹新建 Markdown |
+| 14-permanent-delete-confirm.png | 永久删除确认框 |
+| 15-drop-permission-prompt.png | 拖入文件夹后 Edge 的读写权限气泡 |
+| 16-drag-drop-workspace.png | 拖入并授权后的工作区 |
+
+（截图由 CUA `Window.getScreenshot` 原始输出复制，1442×1027，包含 Edge 窗口 chrome，未做美化。）
+
+## 3. 按需加载与内存抽样
+
+方法：`context.newCDPSession(page)` → `Performance.enable` / `Performance.getMetrics` 读取 `JSHeapUsedSize`；同时监听页面 `/assets/` 请求。相同 headless Edge 159 环境中，依次操作示例工作区。
+
+| 操作阶段 | JSHeapUsed | DOM Nodes | JSEventListeners | 累计 assets 请求 |
+|---|---:|---:|---:|---:|
+| 欢迎页（无工作区） | 3.3 MB | 168 | 210 | 5（app 外壳 + CSS + settings） |
+| 进入示例工作区目录树 | 4.2 MB | 322 | 268 | 8 |
+| 打开 `README.md`（Markdown） | 4.9 MB | 583 | 291 | 10 |
+| 打开 `预算表.xlsx`（Office） | 8.2 MB | 2,812 | 852 | 15 |
+| 关闭 XLSX 标签后 | 10.5 MB | 5,150 | 1,413 | 15 |
+| 关闭 XLSX 标签 + `HeapProfiler.collectGarbage` | 6.9 MB | 2,790 | 692 | 15 |
+| 再打开 Markdown | 7.5 MB | 2,997 | 771 | 15 |
+
+证据：
+- 打开 Markdown 前没有加载 `MarkdownViewer` chunk/WASM；打开后新增 `MarkdownViewer-*.js` 与 `folio_md_engine_bg-*.wasm`。
+- 打开 XLSX 前没有 ExcelJS；打开后新增 `XlsxViewer-*.js`、`xlsxOps-*.js`、`exceljs.min-*.js`（约 937 KB min）等 chunk。
+- 关闭 xlsx 标签后 DOM 中 `.xlsx-grid` 数量为 0，当前活动标签回到 Markdown；说明查看器确实卸载，CPU/DOM 不随标签常驻累积。JS 堆在 GC 后比打开 Office 前高约 2 MB，是浏览器 ES module 缓存（ExcelJS chunk）保留，不能由扩展手动卸载；但不会重复加载或再增加 JS 模块实例。
+- 全新打开工作台到进入示例仅加载外壳+按需 Markdown 等 chunk；Office 引擎直到打开对应文件才加载。此数据只代表 JS 堆，不等于整个 Edge 进程组的工作集；未做长时间多文件压力测试。
+
+## 4. 未覆盖/未实现（诚实边界）
+
+- **未实现**：自动调用本机 PotPlayer 播放不支持编码、ffmpeg.wasm 转码、LibreOffice 服务；浏览器安全模型禁止直接拿到绝对路径或执行本机程序。已在路线图。MP4/H.264 原生播放和全部浏览器支持的视频显示可用；不支持的 MKV/HEVC 等会显示明确提示。
+- **未实现**：完整保真 Office 套件、密码保护 Office、旧 `.doc/.xls/.ppt`；当前只支持 OOXML 基础编辑，不保证复杂格式往返。PPTX 是文本/纯色背景近似预览。
+- **未做**：真实重启后本机文件夹自动重连权限提示的自动化（示例工作区重启恢复已测；本机文件夹遇权限过期必须手动点击授权，按设计不会绕过）。可在用户首次重启时确认 Edge 是否保留权限。
+- **未做**：超大 Office 文件/数万行 Excel 的压力测试；已有大小保护（文本 8 MB、Office 40 MB）与显示上限（Excel 200×40 可视范围）。
+- **未做**：Windows 回收站/撤销删除；当前明确为永久删除。
+- **未做**：物理 OS 鼠标跨窗口拖拽（测试工具系统输入关闭），已用 CDP 拖放 + CUA 权限气泡验证应用链路，详见 §2.2。
+- **已知限制**：HTML 相对外部资源不完整重写；本地复杂交互网页可能不完美；静态预览直接剥离 `<script>`，保证不执行；开启脚本后通过 MV3 sandbox page 执行。
+- **已知限制**：自动保存只针对文本缓冲；Office 需手动保存并确认；关闭/崩溃前只有页面离开提醒，草稿仍在内存。
+- **未做**：设置关闭 `autoOpenOnStartup` 后重启不弹窗的独立 E2E（读取设置的 onStartup 路径逻辑简单；默认开启路径已测）；用户可在设置中取消并重启验证。
+
+## 5. 结论
+
+当前 v0.1.0 可作为“本地文件工作台”日常试用版：真实本机目录浏览/编辑/保存/重命名/删除已验证；Markdown/HTML/图片/MP4 与 Office 基础编辑的自动化与可视化路径均通过；没有常驻端口服务；设置取消语义正确；内存占用在低基线且按需加载。需要强调的限制主要是 PotPlayer/ffmpeg 自动调用与 Office 高保真，这些已在 README、使用指南与架构路线图中明确。

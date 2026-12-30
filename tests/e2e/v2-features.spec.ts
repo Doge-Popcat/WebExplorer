@@ -5,7 +5,7 @@ test('full-width Explorer: navigation, search, sorting, views, multi-select and 
   const desk = await launchDesk();
   const { page, context, errors } = desk;
   try {
-    await expect(page.locator('.status-version')).toHaveText('v0.2.5');
+    await expect(page.locator('.status-version')).toHaveText('v0.2.6');
     await enterDemo(page, false);
     await expect(page.locator('.sidebar')).toHaveCount(0);
     await expect(page.locator('.explorer-page')).toBeVisible();

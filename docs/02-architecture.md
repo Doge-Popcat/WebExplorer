@@ -292,3 +292,7 @@ type OpenTab = {
 - `math.ts` 先逐候选 `throwOnError:true`；成功加 `math-repaired`/`math-display-fallback`；全部失败才用 `throwOnError:false` 红色原文 + `math-error` + console.warn。`trust:false` 安全设置不变。
 - 关键经验：KaTeX 0.19.5 的 `throwOnError:false` 错误回退不总带 `katex-error` 类，因此 E2E 同时断言 `.math-error`、`math-repaired` 与 KaTeX 输出中无 `#cc0000` 红色样式 span，避免假阴性。CSS 给 inline display-fallback 块级居中。
 - 新增 mathRepair 6 tests；demo `markdown-lab.md` 加入行内 align 参数方程；Vitest 48、E2E 8 通过（`12-v0.2.5-math-repair.md`）。
+
+### 14.3 v0.2.6 增补：display math 跨空行
+
+- pulldown-cmark 数学在段落内解析，`$$` 块内的空行会断段导致 `$$` 原样显示。`tex.ts` 新增 `normalizeDisplayMathBlocks`：在 transformOutsideCode 的 plain 段内，按顺序配对未转义 `$$...$$`，将纯空白行序列折叠为单换行；其余字符不变。顺序 `convertBackslashDelimiters` → `trimDollarMathPadding` → `normalizeDisplayMathBlocks`。无空行公式与 inline 数学不受影响。demo 积分块增加空行回归；`tex.test.ts` 10 tests、`mathRepair.test.ts` 7 tests（含 aligned 嵌 equation），Vitest 51；E2E 8 通过（`13-v0.2.6-display-math-blank-lines.md`）。

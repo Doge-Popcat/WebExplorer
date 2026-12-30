@@ -49,6 +49,17 @@ describe('mathRenderAttempts', () => {
     expect(equation?.attempt.tex).toBe(' x^2+y^2=1 ');
   });
 
+  it('renders an equation nested inside aligned for display rendering', () => {
+    const latex = String.raw`\begin{aligned}
+\begin{equation}
+a^2+b^2=c^2
+\end{equation}
+\end{aligned}`;
+    const result = firstRender(latex, true);
+    expect(result).not.toBeNull();
+    expect(result?.attempt.tex).toContain('\\begin{aligned}');
+  });
+
   it('closes missing trailing braces from exported formulas', () => {
     const latex = String.raw`{{A_{i}}\bigcap {{A_j}}=\varnothing, \ne j ,\underset{i=1}{\overset{n}{\mathop {\bigcup }}}\,=\Omega`;
     const result = firstRender(latex);

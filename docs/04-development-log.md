@@ -222,3 +222,24 @@ release/folio-desk-0.2.0.zip (+ .sha256)
 
 ### 文档
 - 新增 `docs/12-v0.2.5-math-repair.md`；更新 README、06、01、04、11、02、companion README 索引。
+
+## 2026-12-30 v0.2.6（跨空行 `$$...$$` 块公式修复）
+
+### 用户反馈
+- 新截图：含空行的 `$$ ... $$` 公式（转置线性组合、协方差矩阵推导）整段显示黑色原文和 `$$`，没有渲染。旧的第一张 inline align 截图仍是 v0.2.5 对应修复；如更新后仍红需原始文本。
+
+### 根因
+- pulldown-cmark 的数学解析发生在段落内；`$$` 后/公式行间/结尾 `$$` 前的空行结束段落，配对被拆开。WASM 探针确认 `$$\n\ny^T=x^TA\n$$` 输出普通段落，而无空行版本输出 math-display。v0.2.3–0.2.5 的 tex 预处理未处理 display 内部空白。
+- 截图 3 中 `\begin{aligned}` 内还嵌 `\begin{equation}`；识别为 math 后由 v0.2.5 环境解包处理。
+
+### 实施
+- `src/app/lib/tex.ts` 新增 `normalizeDisplayMathBlocks`：在非代码 plain 段配对未转义 `$$...$$`，将内部纯空白行序列折叠为单个换行；不改其他字符；空行无的 display 与 inline 公式不变。顺序为 `convertBackslashDelimiters` → `trimDollarMathPadding` → `normalizeDisplayMathBlocks`。
+- demo `markdown-lab.md` 的 display 积分块增加空行作为回归；`tex.test.ts` +2（共 10）、`mathRepair.test.ts` +1（共 7）覆盖跨空行、code 隔离、嵌套 aligned/equation。
+- 扩展版本 0.2.6（package/lock/manifest）；Companion 保持 0.2.1；旧 0.2.5 zip 删除，发布包改为 `release/folio-desk-0.2.6.zip`。
+
+### 验证
+- Vitest **51 passed / 6 files**；Rust 8 passed；Playwright full E2E **8 passed**（约 52.6s，17322 测试 Companion，默认 17321 保持运行）。
+- Markdown E2E：inline 5（含 align 修复 `.math-repaired`=1）、display 2（其中一个 `$$` 内带空行）、无 `.math-error`/红色 span/`katex-error`，`.katex-display` computed block；Notebook/计时/抖动/Unicode/PDF/Explorer/Office 回归全过。
+
+### 文档
+- 新增 `docs/13-v0.2.6-display-math-blank-lines.md`；更新 README、06、01、04、12、02、companion README 索引。

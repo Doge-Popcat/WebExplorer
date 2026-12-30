@@ -226,7 +226,71 @@ function trimDollarMathPadding(plain: string): string {
   return output;
 }
 
+/**
+ * Display math (`$$...$$`) is parsed by pulldown-cmark as an inline construct
+ * inside one paragraph. A blank line — common in LLM/TeX exports that put
+ * display blocks on their own paragraphs — ends the paragraph and makes the
+ * delimiters show up literally. Collapse whitespace-only blank lines inside
+ * paired `$$` blocks (outside code) so the whole formula stays one block.
+ */
+function normalizeDisplayMathBlocks(plain: string): string {
+  let output = '';
+  let index = 0;
+  while (index < plain.length) {
+    const char = plain[index];
+    if (char === '\\') {
+      const take = Math.min(2, plain.length - index);
+      output += plain.slice(index, index + take);
+      index += take;
+      continue;
+    }
+    if (char !== '$') {
+      output += char;
+      index += 1;
+      continue;
+    }
+    let runEnd = index;
+    while (runEnd < plain.length && plain[runEnd] === '$') runEnd += 1;
+    if (runEnd - index !== 2) {
+      output += plain.slice(index, runEnd);
+      index = runEnd;
+      continue;
+    }
+    let search = runEnd;
+    let close = -1;
+    while (search < plain.length) {
+      const next = plain.indexOf('$$', search);
+      if (next === -1) break;
+      let backslashes = 0;
+      for (let cursor = next - 1; cursor >= 0 && plain[cursor] === '\\'; cursor -= 1) backslashes += 1;
+      if (backslashes % 2 === 1) {
+        search = next + 1;
+        continue;
+      }
+      let nextEnd = next;
+      while (nextEnd < plain.length && plain[nextEnd] === '$') nextEnd += 1;
+      if (nextEnd - next === 2) {
+        close = next;
+        break;
+      }
+      search = nextEnd;
+    }
+    if (close === -1) {
+      output += '$$';
+      index = runEnd;
+      continue;
+    }
+    const inner = plain.slice(runEnd, close);
+    const withoutBlankLines = inner.replace(/\r?\n[ \t]*\r?\n(?:[ \t]*\r?\n)*/g, '\n');
+    output += `$$${withoutBlankLines}$$`;
+    index = close + 2;
+  }
+  return output;
+}
+
 export function normalizeTexDelimiters(source: string): string {
   if (!source.includes('\\(') && !source.includes('\\[') && !source.includes('$')) return source;
-  return transformOutsideCode(source, (plain) => trimDollarMathPadding(convertBackslashDelimiters(plain)));
+  return transformOutsideCode(source, (plain) =>
+    normalizeDisplayMathBlocks(trimDollarMathPadding(convertBackslashDelimiters(plain))),
+  );
 }

@@ -54,4 +54,18 @@ describe('normalizeTexDelimiters', () => {
     const fenced = '```\n$ x $\n```\n$ y $';
     expect(normalizeTexDelimiters(fenced)).toBe('```\n$ x $\n```\n$y$');
   });
+
+  it('collapses blank lines inside $$ display blocks (common exported style)', () => {
+    const source = '前文\n\n$$\n\ny^T=x^TA\n\n=something\n\n$$\n\n后文';
+    expect(normalizeTexDelimiters(source)).toBe('前文\n\n$$\ny^T=x^TA\n=something\n$$\n\n后文');
+    const inlineDisplay = '$$ \\frac{a}{b} $$';
+    expect(normalizeTexDelimiters(inlineDisplay)).toBe(inlineDisplay);
+  });
+
+  it('does not collapse blank lines inside code blocks', () => {
+    const fenced = '```\n$$\n\na=b\n\n$$\n```\n\n$$\n\nc=d\n\n$$';
+    expect(normalizeTexDelimiters(fenced)).toBe('```\n$$\n\na=b\n\n$$\n```\n\n$$\nc=d\n$$');
+    const inline = '`$$\n\nx\n\n$$`';
+    expect(normalizeTexDelimiters(inline)).toBe(inline);
+  });
 });

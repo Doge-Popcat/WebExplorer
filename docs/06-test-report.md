@@ -1,4 +1,4 @@
-# Folio Desk 测试报告（v0.1.0 基线 + v0.2.0 增补 + v0.2.1 hotfix + v0.2.2 Notebook polish + v0.2.3 math + v0.2.4 math padding + v0.2.5 math repair）
+# Folio Desk 测试报告（v0.1.0 基线 + v0.2.0 增补 + v0.2.1 hotfix + v0.2.2 Notebook polish + v0.2.3 math + v0.2.4 math padding + v0.2.5 math repair + v0.2.6 display math blank lines）
 
 > 测试日期：2026-12-30（Asia/Shanghai）  
 > 被测构建：`dist/`（Vite 7.3.8 生产构建）  
@@ -16,6 +16,8 @@
 > **v0.2.4 更新（2026-12-30）**：修复部分公式未渲染——pulldown-cmark 不接受开 `$` 后/闭 `$` 前有空白，截图中的 `($\alpha $为实数)` 因此漏识别。现在对不位于代码区域的成对 `$ ... $` 做内侧空白规范化（保守判定像数学，不动货币/文本；display `$$...$$` 保持）。扩展版本 0.2.4，Companion 仍 0.2.1；当前最终状态见 §10 与 [11-v0.2.4-math-padding.md](11-v0.2.4-math-padding.md)。
 
 > **v0.2.5 更新（2026-12-30）**：修复“有些公式渲染错误”——KaTeX 对行内 display-only 环境（如 `\begin{align}`）和导出缺失结尾括号的公式报错后显示红色原文。现在仅当原公式失败时自动重试 inline 环境安全化（align→aligned 等）、补齐尾随括号，再退 display mode；正常公式路径不变。扩展版本 0.2.5，Companion 仍 0.2.1。当前最终状态见 §11 与 [12-v0.2.5-math-repair.md](12-v0.2.5-math-repair.md)。
+
+> **v0.2.6 更新（2026-12-30）**：修复跨空行 `$$...$$` 块公式不渲染——pulldown-cmark 的数学识别在段落内，`$$` 后或公式中间有空行会结束段落，导致黑色原文与 `$$` 直接显示。现在 `normalizeDisplayMathBlocks` 在非代码区折叠 `$$` 内部的纯空白行；带空行的 display 积分块与 `aligned` 嵌套 `equation` 例子通过测试/修复。扩展 0.2.6，Companion 仍 0.2.1；最终状态见 §12 与 [13-v0.2.6-display-math-blank-lines.md](13-v0.2.6-display-math-blank-lines.md)。
 
 ## 1. 自动测试结果
 
@@ -315,3 +317,25 @@ CUA 在本会话报告的 `systemInput=false`，不允许跨窗口合成系统�
 ### 11.3 版本/交付
 
 - 扩展 manifest/dist **0.2.5**；Companion 0.2.1 未变；旧 0.2.4 zip 删除；新发布包 `release/folio-desk-0.2.5.zip`（6.33 MB），SHA-256 `46b0d0ed7d81810f9c161f0a5257cf0fcb56f01333d2ad83753a1ccbe019fb45`。完整说明见 [12-v0.2.5-math-repair.md](12-v0.2.5-math-repair.md)。
+
+## 12. v0.2.6 跨空行 `$$...$$` 块公式（2026-12-30 第七版）
+
+### 12.1 根因/复现
+
+- 新截图 2/3 中 `$$` 与 LaTeX 源码以黑色原文显示；并非红色 KaTeX 错误，说明 pulldown-cmark 未把它们识别为 math。
+- 用 WASM 引擎直接验证：`$$\ny^T=x^TA\n$$` → `<span class="math math-display">`；加入空行 `$$\n\ny^T=x^TA\n$$` → `<p>$$</p><p>y^T=x^TA<br>$$</p>`。根因是 Markdown 空行结束段落，pulldown-cmark 的 `ENABLE_MATH` 是段落内解析，无法跨段落配对 `$$`。
+- 导出稿在 `$$` 后/各行间/结束 `$$` 前有空行；v0.2.3–0.2.5 为避免改 display 格式未修改内部，漏掉该情况。截图 3 还包含 `aligned` 内嵌 `equation`，需在识别为 math 后由 v0.2.5 environment repair 解包。
+
+### 12.2 修复/测试
+
+- `src/app/lib/tex.ts` 新增 `normalizeDisplayMathBlocks(plain)`：在已经跳过 fenced/行内 code 的 plain 段中，配对未转义的 `$$...$$`，仅把内层纯空白行序列折叠为单个 `\n`；保留其余字符；无空行显示块与 inline 公式不变。在 `trimDollarMathPadding(convertBackslashDelimiters(plain))` 之后应用。
+- `public/demo/files/docs/markdown-lab.md` 的 display 积分块改为 `$$` 后/公式后有空行；E2E 仍断言 display=2（未修复会降为 1 并使其余原文出现，测试会失败）。
+- `tests/unit/tex.test.ts` 新增 2 个用例（共 10）：跨空行 `$$` 折叠、code 内空行与 inline display 不变。
+- `tests/unit/mathRepair.test.ts` 新增 1 个用例（共 7）：`aligned` 内嵌 `equation` 能通过尝试列表渲染（验证实际 KaTeX）。
+- E2E 断言保持：inline 5（含 inline align 自动修复 `.math-repaired`=1）、display 2（带空行块经规范化）、`.math-error`=0、无 `#cc0000`、无 `.katex-error`、`.katex-display` computed block、代码内不渲染。
+
+### 12.3 结果/交付
+
+- 扩展 manifest/dist **0.2.6**；Companion 仍 0.2.1；旧 0.2.5 zip 删除；新发布包 `release/folio-desk-0.2.6.zip`（6.34 MB），SHA-256 `72c3aa34949f76c10635085254d5a9526010de1e32ebba0d1968c1af8c202afd`。
+- Vitest **51 passed / 6 files**；Rust 8 passed（未改 Rust）；Playwright E2E **8 passed**（约 52.6s，Edge 159；17322 测试 Companion，默认 17321 保持运行）。
+- 说明与升级步骤见 [13-v0.2.6-display-math-blank-lines.md](13-v0.2.6-display-math-blank-lines.md)。

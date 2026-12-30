@@ -1,15 +1,15 @@
 # Folio Desk — 浏览器里的本地文件工作台
 
-> **WebExplorer / Folio Desk v0.2.5**。面向 Microsoft Edge 的 Manifest V3 扩展：拖入本机文件夹后，在独占全屏的资源管理器、代码/Markdown/PDF/Notebook 阅读器、图片/视频查看器与基础 Office 编辑器之间工作。文件处理在本机浏览器内完成；可选的本机 **Rust Companion** 在需要时提供真实 IPython 内核。
+> **WebExplorer / Folio Desk v0.2.6**。面向 Microsoft Edge 的 Manifest V3 扩展：拖入本机文件夹后，在独占全屏的资源管理器、代码/Markdown/PDF/Notebook 阅读器、图片/视频查看器与基础 Office 编辑器之间工作。文件处理在本机浏览器内完成；可选的本机 **Rust Companion** 在需要时提供真实 IPython 内核。
 
-![Folio Desk 全屏文件资源管理器（v0.2.0 截图，功能沿用至 0.2.5）](docs/screenshots/v020-full-explorer.png)
+![Folio Desk 全屏文件资源管理器（v0.2.0 截图，功能沿用至 0.2.6）](docs/screenshots/v020-full-explorer.png)
 
 ## 立即使用
 
-1. **已经安装旧版本？** 不要直接用旧标签测试。打开 `edge://extensions` → 找到 Folio Desk → 点击**重新加载/刷新**；background 会尝试刷新已有工作台标签，若未自动刷新就关闭旧标签再点工具栏图标。确认顶栏/底部状态栏显示 **`v0.2.5`**。**0.2.2 至 0.2.5 只更新扩展**，Companion 保持 0.2.1，无需替换正在运行的 exe。如果仍是从 v0.2.0 升级，请先按 [0.2.1 hotfix](docs/08-v0.2.1-hotfix.md) 同时替换 `companion/folio-companion.exe` 与 `kernel_worker.py`（新 exe 约 376 KB，health 显示 `0.2.1`）。旧发布包已删除。
+1. **已经安装旧版本？** 不要直接用旧标签测试。打开 `edge://extensions` → 找到 Folio Desk → 点击**重新加载/刷新**；background 会尝试刷新已有工作台标签，若未自动刷新就关闭旧标签再点工具栏图标。确认顶栏/底部状态栏显示 **`v0.2.6`**。**0.2.2 至 0.2.6 只更新扩展**，Companion 保持 0.2.1，无需替换正在运行的 exe。如果仍是从 v0.2.0 升级，请先按 [0.2.1 hotfix](docs/08-v0.2.1-hotfix.md) 同时替换 `companion/folio-companion.exe` 与 `kernel_worker.py`（新 exe 约 376 KB，health 显示 `0.2.1`）。旧发布包已删除。
 2. 全新安装：`edge://extensions` → 开启 **开发人员模式** → **加载解压缩的扩展**，选择：
    - 已构建好的 [`dist/`](dist/)（当前本机工作区已有；若从 GitHub 克隆，先执行 `npm ci && npm run build` 生成）
-   - 或解压 [`release/folio-desk-0.2.5.zip`](release/folio-desk-0.2.5.zip)，加载其中的 `folio-desk/`；zip 同时包含可选的 `companion/` 与 README
+   - 或解压 [`release/folio-desk-0.2.6.zip`](release/folio-desk-0.2.6.zip)，加载其中的 `folio-desk/`；zip 同时包含可选的 `companion/` 与 README
 3. 首次加载会自动打开工作台。以后浏览器启动时也会自动打开（可在“设置 → 启动”中关闭）。工具栏的 Folio Desk 图标也可以随时打开/聚焦工作台。
 4. 在欢迎页点击 **打开本机文件夹**，或直接把文件夹拖进页面。选择/授权后进入**全屏资源管理器**：双击文件夹进入、双击文件打开；打开文件后才是带侧栏与标签页的编辑器布局，顶栏“资源管理器”可回到全屏 Explorer。
 5. 不熟悉时先点击 **进入示例工作区**：16 个内置文件（含 PDF 报告与 Notebook）存放在 OPFS 虚拟磁盘中，不影响本机文件，适合试用所有查看/编辑功能。v1 示例升级到 v2 时只补充新文件，不覆盖已有示例修改。
@@ -23,7 +23,7 @@
 |---|---|---|
 | 文件资源管理器 | **打开文件夹默认独占全屏 Explorer**：后退/前进/上一级/面包屑、搜索、列头排序、详细信息/大图标、Ctrl/Shift 多选、F2/Delete/Ctrl+A/Enter、工具栏与右键菜单、多选批量删除；编辑器布局保留原有侧栏目录树 | 新建/重命名/副本/复制/剪切/粘贴/下载/删除；无虚拟滚动、回收站与拖拽内部移动 |
 | 文本/代码 | CodeMirror 6，按语言动态加载语法高亮、括号/引号自动闭合、自动补全、自动缩进、多光标、搜索、撤销/重做 | JS/TS/JSX/TSX、HTML、CSS、JSON、Markdown、Python、XML、C/C++、Java、Rust、SQL、YAML、Shell、PowerShell、TOML 等；其余为纯文本 |
-| Markdown | **Rust → WebAssembly** 引擎 `pulldown-cmark` + `ammonia` 消毒，任务列表、表格、脚注、删除线；**LaTeX 数学公式**支持 `$...$`、`$$...$$`、`\(...\)`、`\[...\]`，兼容 `$\alpha $` 内侧带空格写法，并对行内 `align/gather/...` 环境自动换 aligned/gathered、补齐导出缺失的结尾括号（失败才启用修复，不影响正常公式），浏览器端按需加载本地 KaTeX（含字体/CSS/HTML+MathML），只读 Markdown 与 Notebook Markdown 单元共用；相对链接与相对图片在应用内打开 | 原始 HTML 默认关闭；开启后仍走白名单消毒；代码块/行内代码中的公式不渲染；KaTeX 是数学子集而非完整 LaTeX，禁用 trust 命令（如 `\href`）；无法修复的语法错误仍显示红色原文/tooltip；无公式时不加载 KaTeX 资源；代码块高亮按需加载 |
+| Markdown | **Rust → WebAssembly** 引擎 `pulldown-cmark` + `ammonia` 消毒，任务列表、表格、脚注、删除线；**LaTeX 数学公式**支持 `$...$`、`$$...$$`、`\(...\)`、`\[...\]`，兼容 `$\alpha $` 内侧带空格写法，并对行内 `align/gather/...` 环境自动换 aligned/gathered、补齐导出缺失的结尾括号；**跨空行的 `$$ ... $$` 块会先折叠内部空白行**再识别；所有修复仅在解析失败/需要规范化时启用；浏览器端按需加载本地 KaTeX（含字体/CSS/HTML+MathML），只读 Markdown 与 Notebook Markdown 单元共用；相对链接与相对图片在应用内打开 | 原始 HTML 默认关闭；开启后仍走白名单消毒；代码块/行内代码中的公式不渲染；KaTeX 是数学子集而非完整 LaTeX，禁用 trust 命令（如 `\href`）；无法修复的语法错误仍显示红色原文/tooltip；无公式时不加载 KaTeX 资源；代码块高亮按需加载 |
 | HTML | 阅读 / 编辑切换；静态预览 `sandbox=""`；开启设置后使用 MV3 **sandbox 页面**执行脚本，独立 opaque origin、无扩展权限 | 相对 CSS/JS/图片等资源不是完整 HTTP 服务器，复杂页面可能不完整 |
 | 图片 / SVG | 缩放、适应、1:1、旋转、透明网格、尺寸/大小；SVG 可切换图像/源码 | 浏览器无法解码的格式会提示 |
 | 视频 / 音频 | 原生 `<video>` / `<audio>`，播放/暂停/进度/音量，失败时给出编解码提示 | 能力取决于 Edge 内置编解码器；本机测试的 MP4/H.264 可正常播放 |
@@ -65,7 +65,7 @@ npm ci
 npm run build          # tsc --noEmit + vite build -> dist/
 npm test               # Vitest 单元测试
 npm run test:e2e       # Playwright + Edge，加载 dist/，独立临时配置
-npm run package        # build + 打包 release/folio-desk-0.2.5.zip（含 companion 0.2.1 运行时 + README）+ sha256
+npm run package        # build + 打包 release/folio-desk-0.2.6.zip（含 companion 0.2.1 运行时 + README）+ sha256
 ```
 
 WASM 引擎已随仓库提供（`src/generated/md-engine/`），普通构建无需 Rust。要修改引擎：
@@ -122,13 +122,13 @@ folio-desk/                         ← GitHub 仓库根目录 (WebExplorer)
 ## 验证结果
 
 - **Rust**：`cargo test` **8 passed**（渲染、GFM 表格/任务列表、原始 HTML 过滤/消毒、`javascript:` 链接、硬换行、代码语言 class；v0.2.3 新增数学占位符/代码隔离测试）。
-- **Vitest**：6 个测试文件，**48 passed**（v0.2.4 的 [tex.test.ts](tests/unit/tex.test.ts) 8 tests；v0.2.5 新增 [mathRepair.test.ts](tests/unit/mathRepair.test.ts) 6 tests：inline align→aligned、gather/alignat/equation 修复、缺结尾括号补全、转义括号与不可修复命令）。
-- **Playwright E2E**：**8 个场景全部通过**（v0.2.5 最终复跑约 54.0s，Edge 159，独立临时配置，详见 [测试报告](docs/06-test-report.md) §6–§11）：原 5 个场景回归（含中键关闭标签）；全屏 Explorer（导航/搜索/排序/视图/多选/键盘）；PDF（6 页示例、每行 1/2/3 页布局、懒渲染）；Notebook（离线阅读已有输出、“启动 Companion → 连接 → 运行真实 ipykernel 单元 → 关闭重开自动启动 → 关闭内核”、中文/emoji 回归、运行中无布局抖动、每单元耗时显示）；**Markdown/Notebook 公式断言（5 个 inline + 2 个 display；其中 inline align 走自动修复 `.math-repaired`=1；`.math-error`=0、无红色错误 span、代码内不渲染、KaTeX CSS 计算样式生效）**。
+- **Vitest**：6 个测试文件，**51 passed**（v0.2.4 的 [tex.test.ts](tests/unit/tex.test.ts) 10 tests；v0.2.5 起 [mathRepair.test.ts](tests/unit/mathRepair.test.ts) 7 tests；新增跨空行 `$$` 折叠、代码隔离与嵌套 environment 覆盖）。
+- **Playwright E2E**：**8 个场景全部通过**（v0.2.6 最终复跑约 52.6s，Edge 159，独立临时配置，详见 [测试报告](docs/06-test-report.md) §6–§12）：原 5 个场景回归（含中键关闭标签）；全屏 Explorer（导航/搜索/排序/视图/多选/键盘）；PDF（6 页示例、每行 1/2/3 页布局、懒渲染）；Notebook（离线阅读已有输出、“启动 Companion → 连接 → 运行真实 ipykernel 单元 → 关闭重开自动启动 → 关闭内核”、中文/emoji 回归、运行中无布局抖动、每单元耗时显示）；**Markdown/Notebook 公式断言（5 个 inline + 2 个 display，其中 display 积分块故意带空行；inline align 走自动修复 `.math-repaired`=1；`.math-error`=0、无红色错误 span、代码内不渲染、KaTeX CSS 计算样式生效）**。
 - **桌面实测**（CUA 控制可见 Edge 159）：真实系统文件夹选择 + 权限提示、目录树展开、Markdown 相对链接、右键菜单、重命名、真实磁盘编辑并 Ctrl+S 保存、图片、视频播放、真实 XLSX 打开、新建与永久删除；另用 Edge DevTools 协议发送文件夹拖放事件（真实本机目录），CUA 点击 Edge 的保存更改授权气泡，工作区成功加载。截图在 [`docs/screenshots/desktop/`](docs/screenshots/desktop/)。
 - **按需加载/内存抽样**：欢迎页仅加载外壳（JSHeap ~3.3 MB）；进入示例树 ~4.2 MB；打开 Markdown 后 ~4.9 MB，且只新增 MarkdownViewer chunk 与 WASM；打开 XLSX 后才加载 `exceljs.min-*.js` 等 chunk，堆 ~8.2 MB；关闭 XLSX 标签并强制 GC 后 ~6.9 MB，DOM 中 `.xlsx-grid` 数量为 0。已加载的 ES module 缓存不会自动卸载，但远低于“同时启用所有引擎”的量级。详见测试报告。
 - 完整截图、逐项验收、未完成项和已知缺陷见 [测试报告](docs/06-test-report.md)。
 
-> v0.2.5 的 KaTeX 失败公式自动修复见 [v0.2.5 更新说明](docs/12-v0.2.5-math-repair.md)；v0.2.4 修复带空格的 `$ ... $` 见 [v0.2.4 更新说明](docs/11-v0.2.4-math-padding.md)；v0.2.3 的 Markdown LaTeX 公式渲染见 [v0.2.3 更新说明](docs/10-v0.2.3-math.md)；v0.2.2 的 Notebook 运行稳定性与耗时显示见 [v0.2.2 更新说明](docs/09-v0.2.2-notebook-timing.md)；中文 Windows 内核连接 hotfix 见 [v0.2.1 修复说明](docs/08-v0.2.1-hotfix.md)。v0.2.0 的完整功能/边界见 [v0.2.0 发布说明](docs/07-v0.2.0-release-notes.md)。
+> v0.2.6 的跨空行 `$$...$$` 块公式修复见 [v0.2.6 更新说明](docs/13-v0.2.6-display-math-blank-lines.md)；v0.2.5 的 KaTeX 失败公式自动修复见 [v0.2.5 更新说明](docs/12-v0.2.5-math-repair.md)；v0.2.4 修复带空格的 `$ ... $` 见 [v0.2.4 更新说明](docs/11-v0.2.4-math-padding.md)；v0.2.3 的 Markdown LaTeX 公式渲染见 [v0.2.3 更新说明](docs/10-v0.2.3-math.md)；v0.2.2 的 Notebook 运行稳定性与耗时显示见 [v0.2.2 更新说明](docs/09-v0.2.2-notebook-timing.md)；中文 Windows 内核连接 hotfix 见 [v0.2.1 修复说明](docs/08-v0.2.1-hotfix.md)。v0.2.0 的完整功能/边界见 [v0.2.0 发布说明](docs/07-v0.2.0-release-notes.md)。
 
 ## 文档索引
 
@@ -145,6 +145,7 @@ folio-desk/                         ← GitHub 仓库根目录 (WebExplorer)
 - [v0.2.3 Markdown LaTeX 公式渲染](docs/10-v0.2.3-math.md)
 - [v0.2.4 带空格的 $ ... $ 公式修复](docs/11-v0.2.4-math-padding.md)
 - [v0.2.5 KaTeX 部分错误公式自动修复](docs/12-v0.2.5-math-repair.md)
+- [v0.2.6 跨空行 `$$ ... $$` 块公式修复](docs/13-v0.2.6-display-math-blank-lines.md)
 - [Companion 使用与 API 文档](companion/README.md)
 
 ## 仓库

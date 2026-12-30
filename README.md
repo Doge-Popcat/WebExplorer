@@ -1,15 +1,15 @@
 # Folio Desk — 浏览器里的本地文件工作台
 
-> **WebExplorer / Folio Desk v0.2.0**。面向 Microsoft Edge 的 Manifest V3 扩展：拖入本机文件夹后，在独占全屏的资源管理器、代码/Markdown/PDF/Notebook 阅读器、图片/视频查看器与基础 Office 编辑器之间工作。文件处理在本机浏览器内完成；可选的本机 **Rust Companion** 在需要时提供真实 IPython 内核。
+> **WebExplorer / Folio Desk v0.2.1**。面向 Microsoft Edge 的 Manifest V3 扩展：拖入本机文件夹后，在独占全屏的资源管理器、代码/Markdown/PDF/Notebook 阅读器、图片/视频查看器与基础 Office 编辑器之间工作。文件处理在本机浏览器内完成；可选的本机 **Rust Companion** 在需要时提供真实 IPython 内核。
 
-![Folio Desk v0.2.0 全屏文件资源管理器](docs/screenshots/v020-full-explorer.png)
+![Folio Desk 全屏文件资源管理器（v0.2.0 截图，功能沿用至 0.2.1）](docs/screenshots/v020-full-explorer.png)
 
 ## 立即使用
 
-1. **已经安装 v0.1.0？** 不要直接用旧标签测试。打开 `edge://extensions` → 找到 Folio Desk → 点击**重新加载/刷新**；v0.2.0 的 background 会尝试刷新已有工作台标签，若未自动刷新就关闭旧标签再点工具栏图标。确认顶栏/底部状态栏显示 **`v0.2.0`**。旧 `0.1.0` 发布包已删除。
+1. **已经安装旧版本？** 不要直接用旧标签测试。打开 `edge://extensions` → 找到 Folio Desk → 点击**重新加载/刷新**；background 会尝试刷新已有工作台标签，若未自动刷新就关闭旧标签再点工具栏图标。确认顶栏/底部状态栏显示 **`v0.2.1`**（如果是 v0.2.0 请更新，它存在 Windows 中文 Notebook 内核编码问题，见 [0.2.1 hotfix](docs/08-v0.2.1-hotfix.md)）。旧发布包已删除。**从 0.2.0 升级到 0.2.1 还需要替换 `companion/folio-companion.exe` 与 `kernel_worker.py` 并重启 Companion**；0.2.1 的 exe 约 376 KB，health/界面会显示 `0.2.1`。
 2. 全新安装：`edge://extensions` → 开启 **开发人员模式** → **加载解压缩的扩展**，选择：
    - 已构建好的 [`dist/`](dist/)（当前本机工作区已有；若从 GitHub 克隆，先执行 `npm ci && npm run build` 生成）
-   - 或解压 [`release/folio-desk-0.2.0.zip`](release/folio-desk-0.2.0.zip)，加载其中的 `folio-desk/`；zip 同时包含可选的 `companion/` 与 README
+   - 或解压 [`release/folio-desk-0.2.1.zip`](release/folio-desk-0.2.1.zip)，加载其中的 `folio-desk/`；zip 同时包含可选的 `companion/` 与 README
 3. 首次加载会自动打开工作台。以后浏览器启动时也会自动打开（可在“设置 → 启动”中关闭）。工具栏的 Folio Desk 图标也可以随时打开/聚焦工作台。
 4. 在欢迎页点击 **打开本机文件夹**，或直接把文件夹拖进页面。选择/授权后进入**全屏资源管理器**：双击文件夹进入、双击文件打开；打开文件后才是带侧栏与标签页的编辑器布局，顶栏“资源管理器”可回到全屏 Explorer。
 5. 不熟悉时先点击 **进入示例工作区**：16 个内置文件（含 PDF 报告与 Notebook）存放在 OPFS 虚拟磁盘中，不影响本机文件，适合试用所有查看/编辑功能。v1 示例升级到 v2 时只补充新文件，不覆盖已有示例修改。
@@ -65,7 +65,7 @@ npm ci
 npm run build          # tsc --noEmit + vite build -> dist/
 npm test               # Vitest 单元测试
 npm run test:e2e       # Playwright + Edge，加载 dist/，独立临时配置
-npm run package        # build + 打包 release/folio-desk-0.2.0.zip（含 companion 运行时 + README）+ sha256
+npm run package        # build + 打包 release/folio-desk-0.2.1.zip（含 companion 运行时 + README）+ sha256
 ```
 
 WASM 引擎已随仓库提供（`src/generated/md-engine/`），普通构建无需 Rust。要修改引擎：
@@ -128,7 +128,7 @@ folio-desk/                         ← GitHub 仓库根目录 (WebExplorer)
 - **按需加载/内存抽样**：欢迎页仅加载外壳（JSHeap ~3.3 MB）；进入示例树 ~4.2 MB；打开 Markdown 后 ~4.9 MB，且只新增 MarkdownViewer chunk 与 WASM；打开 XLSX 后才加载 `exceljs.min-*.js` 等 chunk，堆 ~8.2 MB；关闭 XLSX 标签并强制 GC 后 ~6.9 MB，DOM 中 `.xlsx-grid` 数量为 0。已加载的 ES module 缓存不会自动卸载，但远低于“同时启用所有引擎”的量级。详见测试报告。
 - 完整截图、逐项验收、未完成项和已知缺陷见 [测试报告](docs/06-test-report.md)。
 
-> v0.2.0 的完整变更/升级步骤/边界见 [v0.2.0 发布说明](docs/07-v0.2.0-release-notes.md)。
+> v0.2.1 的中文 Windows 内核连接 hotfix 见 [v0.2.1 修复说明](docs/08-v0.2.1-hotfix.md)。v0.2.0 的完整功能/边界见 [v0.2.0 发布说明](docs/07-v0.2.0-release-notes.md)（0.2.0 exe 有编码缺陷，请使用 0.2.1）。
 
 ## 文档索引
 
@@ -140,6 +140,7 @@ folio-desk/                         ← GitHub 仓库根目录 (WebExplorer)
 - [测试报告](docs/06-test-report.md)
 - [第三方组件说明](docs/THIRD-PARTY.md)
 - [v0.2.0 发布说明](docs/07-v0.2.0-release-notes.md)
+- [v0.2.1 中文内核编码 hotfix](docs/08-v0.2.1-hotfix.md)
 - [Companion 使用与 API 文档](companion/README.md)
 
 ## 仓库

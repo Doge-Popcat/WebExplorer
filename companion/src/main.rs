@@ -50,12 +50,32 @@ struct Kernel {
 
 impl Kernel {
     fn read_message(&mut self) -> Result<Value, String> {
-        let mut line = String::new();
-        match self.stdout.read_line(&mut line) {
-            Ok(0) => Err("IPython worker 已退出（没有返回结果）".to_string()),
-            Ok(_) => serde_json::from_str(line.trim()).map_err(|error| format!("worker 返回了无效 JSON：{error}")),
-            Err(error) => Err(format!("读取 worker 输出失败：{error}")),
+        // Read raw bytes and decode lossily: Windows' legacy stdout encoding
+        // (GBK/cp936 here) must never turn a kernel character into a fatal
+        // stream error. Ignore non-protocol lines so a stray library print
+        // cannot desynchronise the JSON bridge either.
+        let mut raw = Vec::new();
+        for _ in 0..32 {
+            raw.clear();
+            match self.stdout.read_until(b'\n', &mut raw) {
+                Ok(0) => return Err("IPython worker 已退出（没有返回结果）".to_string()),
+                Ok(_) => {}
+                Err(error) => return Err(format!("读取 worker 输出失败：{error}")),
+            }
+            let line = String::from_utf8_lossy(&raw);
+            let trimmed = line.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            match serde_json::from_str::<Value>(trimmed) {
+                Ok(value) => return Ok(value),
+                Err(error) => {
+                    let preview: String = trimmed.chars().take(240).collect();
+                    eprintln!("[folio-companion] 忽略非 JSON 的 worker 噪声行：{preview}（{error}）");
+                }
+            }
         }
+        Err("worker 输出持续不是有效 JSON 协议行".to_string())
     }
 
     fn send(&mut self, value: &Value) -> Result<(), String> {
@@ -109,9 +129,13 @@ impl AppState {
             return Err(format!("找不到 kernel_worker.py：{}", self.worker_path().display()));
         }
         let mut child = Command::new(&self.config.python)
+            .arg("-X")
+            .arg("utf8")
             .arg("-u")
             .arg(self.worker_path())
             .current_dir(self.workdir())
+            .env("PYTHONUTF8", "1")
+            .env("PYTHONIOENCODING", "utf-8")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())

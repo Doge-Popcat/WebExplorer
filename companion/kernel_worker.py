@@ -1,17 +1,27 @@
 """Bridge between the Rust companion and a real IPython (ipykernel) process.
 
-Protocol: one JSON request per stdin line, one JSON response per stdout line.
-No network sockets are opened by this worker; it uses Jupyter's local ZMQ
-channels created by jupyter_client for the kernel process it owns.
+Protocol: one UTF-8 JSON request per stdin line, one ASCII-safe JSON response
+per stdout line. No network sockets are opened by this worker; it uses
+Jupyter's local ZMQ channels created by jupyter_client for the kernel process.
 """
 
 import json
 import queue
 import re
+import subprocess
 import sys
 import time
 
 ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
+
+# Windows pipes default to the active code page (GBK on this machine) when
+# stdout is redirected. The Rust companion's JSON protocol is UTF-8, so make
+# both directions explicitly UTF-8 before reading or writing a single byte.
+for _stream in (sys.stdin, sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
 
 
 def clean_text(value):
@@ -23,7 +33,9 @@ def clean_text(value):
 
 
 def send(payload):
-    sys.stdout.write(json.dumps(payload, ensure_ascii=False) + "\n")
+    # ASCII escapes are valid UTF-8 under every Python stdout encoding; the
+    # Rust side decodes them back into real Chinese/Unicode text.
+    sys.stdout.write(json.dumps(payload, ensure_ascii=True) + "\n")
     sys.stdout.flush()
 
 
@@ -48,7 +60,9 @@ def main():
     client = None
     try:
         km = KernelManager(kernel_name="python3")
-        km.start_kernel()
+        # ipykernel inherits stdout by default. Isolate it so a native
+        # library/os.write() cannot corrupt the worker's JSON protocol pipe.
+        km.start_kernel(stdout=subprocess.DEVNULL)
         client = km.client()
         client.start_channels()
         client.wait_for_ready(timeout=40)

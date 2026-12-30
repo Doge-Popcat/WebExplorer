@@ -1,13 +1,13 @@
 # Folio Desk Companion
 
 一个**可选的**本地小工具，只做一件事：让浏览器里的 Folio Desk Notebook 能使用真实的 **IPython 内核**。  
-版本：`0.2.0`。不安装服务、不注册系统启动项、不监听公网；关闭程序后不留下常驻进程。
+版本：`0.2.1`。不安装服务、不注册系统启动项、不监听公网；关闭程序后不留下常驻进程。0.2.1 修复了中文 Windows 上 IPython JSON 管道的 UTF-8 编码问题（详见父目录 `docs/08-v0.2.1-hotfix.md`）。
 
 ## 包含的文件（全部保持在同一目录）
 
 | 文件 | 作用 |
 |---|---|
-| `folio-companion.exe` | 约 360 KB 的 Rust 程序，仅监听 `127.0.0.1:17321`，提供 `/api/health`、`/api/kernel/start`、`/api/kernel/execute`、`/api/kernel/stop` |
+| `folio-companion.exe` | 约 376 KB 的 Rust 程序，仅监听 `127.0.0.1:17321`，提供 `/api/health`、`/api/kernel/start`、`/api/kernel/execute`、`/api/kernel/stop` |
 | `config.json` | 唯一的配置文件，字段见下表 |
 | `kernel_worker.py` | 由 Companion 启动的 Python 桥接，使用 `jupyter_client` 管理本机 ipykernel；从 stdin 读 JSON 请求、向 stdout 写 JSON 结果 |
 
@@ -18,7 +18,7 @@
 1. 确保本机 Python 已安装 `jupyter_client` 和 `ipykernel`（Folio Desk 开发机上的 `python` 已安装；可用 `python -c "import jupyter_client, ipykernel; print('ok')"` 检查）。
 2. 双击或命令行运行 `folio-companion.exe`（例如 PowerShell：`cd Path\To\companion; .\folio-companion.exe`）。
    看到 `Listening on http://127.0.0.1:17321` 后保持窗口开启。
-3. Edge 中安装/更新 Folio Desk 0.2.0+，在插件“设置 → Notebook 内核”确认端口一致（默认 17321），打开任意 `.ipynb`。
+3. Edge 中安装/更新 Folio Desk **0.2.1+**（exe/worker 与扩展要同时更新；0.2.0 存在编码缺陷），在插件“设置 → Notebook 内核”确认端口一致（默认 17321），打开任意 `.ipynb`。
 4. 插件检测到 Companion 后会自动调用 `POST /api/kernel/start`；随后点击代码单元旁的“运行”或顶部“全部运行”即可执行。  
    若未运行 Companion，Notebook 仍可离线阅读，并显示“请先运行 companion/folio-companion.exe”的提示。
 5. 不需要 Notebook 时，点击页面上的“关闭内核”释放 Python 内核；退出 Companion 窗口/Ctrl+C 会停止整个 Companion 与内核。
@@ -51,7 +51,7 @@
 
 ## 安全设计
 
-- Rust 源码在 `src/main.rs`，使用 `#![forbid(unsafe_code)]`；只使用标准库 + `serde`/`serde_json`，Release 可执行文件约 360 KB。
+- Rust 源码在 `src/main.rs`，使用 `#![forbid(unsafe_code)]`；只使用标准库 + `serde`/`serde_json`，Release 可执行文件约 376 KB。启动 worker 时强制 `-X utf8` 并设置 UTF-8 环境；读取协议行时按字节读取、宽容解码并跳过非 JSON 噪声；worker 用 ASCII 安全 JSON 写出，并将 ipykernel 的 stdout 重定向到空设备，解决中文 Windows 默认 GBK 管道导致的 `stream did not contain valid UTF-8`。
 - 只绑定回环地址，`resolve_paths` 会拒绝非 loopback 地址；没有远程 API、没有 shell 参数拼接：`Command::new(python).arg("-u").arg(worker)` 通过参数数组启动，不把用户输入拼进 shell。
 - Origin 白名单：扩展页通过 `host_permissions` 访问本地 HTTP 时可能**不带 Origin**，因此缺失 Origin 被允许；任何带有 Origin 且不是配置扩展 ID 的网页请求都会返回 `403`（CORS 响应也只反射该固定扩展 Origin）。浏览器普通网页无法伪造 Origin。这与本机任意原生程序本来就能直接访问 localhost 是同一类本地信任边界。
 - 请求体上限 8 MB，禁止跨源预检以外的方法；未知路径 404。JSON 只把 `code` 字段发给已启动的 ipykernel，Rust 层不执行字符串。
@@ -94,5 +94,6 @@ copy .cargo-target\companion\release\folio-companion.exe companion\folio-compani
 
 - 直接调用 API：health、kernel/start（约 3.3s 首次启动）、execute（stdout + 42 结果；错误 traceback）、stop；恶意 `Origin: https://evil.example` 返回 403。
 - Playwright + Edge 159：打开 Notebook 时没有 Companion → 离线阅读 + 提示；由测试启动 Companion 后点击连接内核；运行代码单元输出 `IPython kernel says hello, Folio Desk!` 与 `[0, 1, 4, 9, 16, 25]`；关闭再打开 Notebook 自动启动内核；点击关闭内核后状态回到未连接。
+- 0.2.1 中文管道回归：含中文/emoji 的代码输入与输出、`os.write(1, ...)` 原生 stdout 噪声、`Companion 0.2.1` 状态显示通过；旧 0.2.0 在同一测试中会报 `stream did not contain valid UTF-8`。
 
-版本历史与更完整的验证记录在父目录 `docs/07-v0.2.0-release-notes.md`、`docs/06-test-report.md`。
+版本历史与更完整的验证记录在父目录 `docs/08-v0.2.1-hotfix.md`、`docs/07-v0.2.0-release-notes.md`、`docs/06-test-report.md`。

@@ -1,6 +1,6 @@
 [package]
 name = "folio-companion"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 description = "Small local-only API companion for Folio Desk (IPython kernel bridge)"
 license = "MIT"

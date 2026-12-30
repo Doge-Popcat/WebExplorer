@@ -117,3 +117,24 @@ release/folio-desk-0.2.0.zip (+ .sha256)
 
 ### 版本安装提醒
 - 用户已安装 0.1.0：需在 `edge://extensions` 点 Folio Desk 卡片的重新加载；关闭/重开工作台标签；确认顶栏/状态栏 `v0.2.0`；不要继续用旧 0.1.0 标签/旧 zip。详见 release notes §1。
+
+## 2026-12-30 v0.2.1（用户中文 Notebook 连接错误 hotfix）
+
+### 用户现象
+- 用户已运行 `companion/folio-companion.exe`，Notebook 仍显示未连接，内核请求失败 `读取 worker 输出失败：stream did not contain valid UTF-8`。
+
+### 根因/复现
+- 检查到用户从资源管理器运行的 0.2.0 exe 进程（端口 17321，`kernelRunning:false`）。在 17322 用旧 exe 复现：中文输入 → `invalid JSON request`；ASCII 源打印中文 → 500 `stream did not contain valid UTF-8`。本机 Python 重定向 stdout 的默认编码为 GBK，旧 worker 以 `ensure_ascii=False` 向 stdout 写中文；旧 Rust 用 UTF-8 `read_line` 读取，报错。另 ipykernel 默认继承 worker stdout，潜在污染 JSON 行。
+
+### 修复
+- `kernel_worker.py`：stdin/stdout/stderr 强制 `reconfigure(encoding="utf-8", errors="replace")`；JSON 用 `ensure_ascii=True`；`KernelManager.start_kernel(stdout=subprocess.DEVNULL)`。
+- `companion/src/main.rs`：worker 启动加 `-X utf8` 与 `PYTHONUTF8=1`/`PYTHONIOENCODING=utf-8`；`read_message` 改为按字节 `read_until` + `from_utf8_lossy`，跳过非 JSON 噪声行（最多 32 行）。
+- 版本 0.2.1（package、lock、manifest、Cargo）；exe 376,320 字节；更新脚本/Notebook demo 最后单元加入中文+emoji 输出测试；测试支持 `FOLIO_TEST_COMPANION_PORT`/`FOLIO_TEST_COMPANION_EXE`（不干扰用户 17321 实例）。
+- 用户旧的 0.2.0 Companion 进程（端口 17321，kernel 未运行）已停止并替换为 canonical 0.2.1 exe；新的 0.2.1 已启动，health 返回 0.2.1。未终止其他用户的 Python 或 Edge 窗口。
+
+### 验证
+- 新 exe/worker 在 17322 直接 API：中文+emoji+变量+`os.write(1, ...)` 原始 stdout 噪声全部通过；stop 正常。
+- `FOLIO_TEST_COMPANION_PORT=17322` + 新 exe：完整 E2E **8 passed**（51.4s）；Notebook 新增中文输入输出、Companion 0.2.1 和原始 stdout 噪声断言；Vitest 34 passed。默认 17321 Companion 测试后仍运行/空闲。
+
+### 文档/交付
+- 新增 `docs/08-v0.2.1-hotfix.md`；更新 README、06、07、04、01、companion/README；发布包改为 `release/folio-desk-0.2.1.zip`（旧 0.2.0 zip 删除）。

@@ -1,4 +1,4 @@
-# Folio Desk 测试报告（v0.1.0 基线 + v0.2.0 增补）
+# Folio Desk 测试报告（v0.1.0 基线 + v0.2.0 增补 + v0.2.1 hotfix）
 
 > 测试日期：2026-12-30（Asia/Shanghai）  
 > 被测构建：`dist/`（Vite 7.3.8 生产构建）  
@@ -6,6 +6,8 @@
 > 原生产物：`release/folio-desk-0.1.0.zip`
 
 > **v0.2.0 更新（2026-12-30 晚）**：§1–§5 保留 v0.1.0 基线记录；本次新增 §6，为当前最终状态（版本 0.2.0，Vitest 34、Rust 7、E2E 8、Companion API 与 PDF 懒渲染验证）。发布包已改为 `release/folio-desk-0.2.0.zip`（旧 0.1.0 包已删除）。请以 §6 和 `07-v0.2.0-release-notes.md` 为准。
+
+> **v0.2.1 更新（2026-12-30 晚第二版）**：修复中文 Windows 上 Companion 的 UTF-8 管道错误（`stream did not contain valid UTF-8`）。当前发布包为 `release/folio-desk-0.2.1.zip`；当前状态请看 §7 与 [08-v0.2.1-hotfix.md](08-v0.2.1-hotfix.md)。§6 的 0.2.0 记录保留为历史基线（其中 E2E 的 ASCII 输出没有覆盖中文编码，是遗漏点）。
 
 ## 1. 自动测试结果
 
@@ -176,3 +178,32 @@ CUA 在本会话报告的 `systemInput=false`，不允许跨窗口合成系统�
 5. 鼠标中键点击 `演示.ipynb` 标签 → 标签关闭并回到剩余的 PDF 标签（PDF 重新显示 1 页/行初始布局）。关闭自己的测试窗口，调用 Companion `/api/kernel/stop` 返回 200 `kernelRunning:false`，随后结束测试 Companion 进程；未留测试 Edge/Companion 进程。
 
 以上是真实可见 UI（Cua 截图展示窗口为 1442×1087 含浏览器 chrome）；没有使用用户已安装旧版的窗口。已知未做：超大 PDF/Notebook 压力测试、Office 高保真迁移、PotPlayer/ffmpeg 自动联动、真实物理拖动文件夹（v0.1.0 的 CDP 拖放+权限气泡流程已记录于 §2）。
+
+## 7. v0.2.1 hotfix 测试记录（2026-12-30 晚第二版）
+
+### 7.1 复现（修复前 0.2.0）
+
+- 在中文 Windows 下 `python -c "import sys; print(sys.stdout.encoding)"` → `gbk`，`sys.flags.utf8_mode=0`。
+- 在 17322 端口启动旧 0.2.0 exe（不干扰用户 17321 的实例）：ASCII 代码可执行；发送含中文的 JSON 请求时 worker 返回 `invalid JSON request`；发送 ASCII 源码 `print(chr(0x4f60)+chr(0x597d))` 时，旧 exe 返回 HTTP 500 `读取 worker 输出失败：stream did not contain valid UTF-8`，随后 health `kernelRunning:false`。与用户报错一致。
+
+### 7.2 修复后 API 回归（0.2.1 exe/worker，端口 17322）
+
+| 请求 | 结果 |
+|---|---|
+| `GET /api/health` | 200，`version:"0.2.1"`，`kernelRunning:false` |
+| `POST /api/kernel/start` | 200，约 1.6s（暖缓存），`kernelRunning:true` |
+| 中文代码输入：`import os; os.write(1, b"raw kernel stdout noise\n"); print("你好，Folio Desk！中文输出正常 ✅"); "中文结果"` | 200，outputs 包含 stream 中文+emoji、execute_result `'中文结果'`；原始 stdout 噪声未破坏 JSON |
+| `x = "中文变量"; print(x)` | 200，stdout `"中文变量\n"` |
+| `POST /api/kernel/stop` | 200，`version:"0.2.1"`，`kernelRunning:false` |
+
+### 7.3 完整自动回归（0.2.1）
+
+- Vitest 34 passed（4 files）。
+- Playwright E2E **8 passed**（约 51.4s；使用 `FOLIO_TEST_COMPANION_PORT=17322` 与 `.cargo-target/companion/release/folio-companion.exe` 运行，默认 17321 上用户 Companion 保持运行且未受影响）。
+- `tests/e2e/notebook.spec.ts` 新增断言：Notebook 状态 pill 含 `Companion 0.2.1`；直接 API 执行含中文/emoji 与原生 stdout 噪声代码；页面上点击运行含中文输出代码的 demo 单元并断言 `中文输入输出正常 ✅`；其余离线阅读/自动启动/停止流程照旧。
+- 测试后确认：默认端口 17321 的 Companion health 仍为 `version:"0.2.1"`、`kernelRunning:false`。
+
+### 7.4 版本/升级
+
+- 包与 manifest 0.2.1；Companion exe 376,320 字节；旧 0.2.0 发布包删除；新发布包 `release/folio-desk-0.2.1.zip`（5.41 MB），SHA-256 `ba026a41742068dcc229d5ac151f31e6daa28b1a29c54ceeca193d7059513b23`。
+- 修复根因、升级步骤、用户可操作的验证见 [08-v0.2.1-hotfix.md](08-v0.2.1-hotfix.md)。

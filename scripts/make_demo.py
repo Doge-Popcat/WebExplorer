@@ -556,7 +556,7 @@ def make_notebook() -> None:
                 "source": [
                     "name = \"Folio Desk\"\n",
                     "squares = [i * i for i in range(6)]\n",
-                    "print(f\"IPython kernel says hello, {name}!\")\n",
+                    "print(f\"IPython kernel says hello, {name}! 中文输入输出正常 ✅\")\n",
                     "squares",
                 ],
             },

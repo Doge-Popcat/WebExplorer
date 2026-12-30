@@ -1,11 +1,15 @@
 import { expect, test } from '@playwright/test';
 import { spawn, type ChildProcess } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import { EXTENSION_ID, PROJECT_ROOT, enterDemo, launchDesk, openViaExplorer } from './helpers';
 
-const COMPANION = path.join(PROJECT_ROOT, 'companion', 'folio-companion.exe');
+const COMPANION_PORT = Number(process.env.FOLIO_TEST_COMPANION_PORT ?? '17321');
+const COMPANION = process.env.FOLIO_TEST_COMPANION_EXE ?? path.join(PROJECT_ROOT, 'companion', 'folio-companion.exe');
 const COMPANION_ORIGIN = `chrome-extension://${EXTENSION_ID}`;
-const HEALTH_URL = 'http://127.0.0.1:17321/api/health';
+const COMPANION_BASE = `http://127.0.0.1:${COMPANION_PORT}`;
+const HEALTH_URL = `${COMPANION_BASE}/api/health`;
+const CONFIG_PATH = path.join(PROJECT_ROOT, '.tmp', `e2e-companion-${process.pid}.json`);
 
 async function healthOk(): Promise<boolean> {
   try {
@@ -30,6 +34,18 @@ test('Notebook: offline reading, automatic IPython kernel start via Rust compani
   const desk = await launchDesk();
   const { page, context, errors } = desk;
   try {
+    if (COMPANION_PORT !== 17321) {
+      // Allow using an isolated alternate port when the default Companion is
+      // already running (for example, a user-launched instance).
+      await page.evaluate(async (port) => {
+        const stored = await chrome.storage.local.get('settings');
+        const current = stored.settings && typeof stored.settings === 'object' ? stored.settings : {};
+        await chrome.storage.local.set({ settings: { ...current, companionPort: port } });
+      }, COMPANION_PORT);
+      await page.reload();
+      await page.waitForSelector('.app-root');
+      await page.waitForTimeout(500);
+    }
     await enterDemo(page, false);
     await openViaExplorer(page, ['notebooks'], '演示.ipynb');
     await expect(page.locator('.notebook-viewer')).toBeVisible({ timeout: 20_000 });
@@ -42,8 +58,17 @@ test('Notebook: offline reading, automatic IPython kernel start via Rust compani
 
     // Start the actual Rust companion (test child process; uses safe Rust HTTP API).
     expect(await healthOk()).toBe(false);
-    companion = spawn(COMPANION, [], {
-      cwd: path.join(PROJECT_ROOT, 'companion'),
+    fs.mkdirSync(path.dirname(CONFIG_PATH), { recursive: true });
+    fs.writeFileSync(CONFIG_PATH, JSON.stringify({
+      listen: `127.0.0.1:${COMPANION_PORT}`,
+      allowed_origin: COMPANION_ORIGIN,
+      python: 'python',
+      kernel_worker: path.join(PROJECT_ROOT, 'companion', 'kernel_worker.py'),
+      workdir: PROJECT_ROOT,
+      execute_timeout_seconds: 120,
+    }, null, 2));
+    companion = spawn(COMPANION, ['--config', CONFIG_PATH], {
+      cwd: PROJECT_ROOT,
       stdio: 'ignore',
       windowsHide: true,
     });
@@ -54,13 +79,30 @@ test('Notebook: offline reading, automatic IPython kernel start via Rust compani
     // Manual connect from the offline state.
     await page.locator('.notebook-kernel-actions button', { hasText: '连接内核' }).click();
     await expect(page.locator('.kernel-pill')).toContainText('IPython 内核空闲', { timeout: 35_000 });
+    await expect(page.locator('.kernel-pill')).toContainText('Companion 0.2.1');
+    // Regression for the Windows GBK pipe bug: Chinese code in, Unicode
+    // output out, plus raw kernel stdout noise that must not corrupt JSON.
+    const unicodeResult = await fetch(`${COMPANION_BASE}/api/kernel/execute`, {
+      method: 'POST',
+      headers: { Origin: COMPANION_ORIGIN, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        code: 'import os\nos.write(1, b"native-kernel-stdout-noise\\n")\nprint("你好，中文内核输出 ✅")\n"中文结果"',
+      }),
+    });
+    const unicodePayload = (await unicodeResult.json()) as {
+      ok: boolean;
+      outputs?: Array<{ output_type: string; text?: string; data?: Record<string, unknown> }>;
+    };
+    expect(unicodeResult.status).toBe(200);
+    expect(unicodePayload.ok).toBe(true);
+    expect(unicodePayload.outputs?.some((item) => item.output_type === 'stream' && item.text?.includes('你好，中文内核输出 ✅'))).toBe(true);
+    expect(unicodePayload.outputs?.some((item) => item.output_type === 'execute_result' && item.data?.['text/plain'] === "'中文结果'")).toBe(true);
     const runButtons = page.locator('.notebook-run-button');
     await expect(runButtons).toHaveCount(2);
     await runButtons.nth(1).click();
-    await expect(page.locator('.notebook-cell').last().locator('.notebook-outputs')).toContainText(
-      'IPython kernel says hello, Folio Desk!',
-      { timeout: 35_000 },
-    );
+    const lastOutputs = page.locator('.notebook-cell').last().locator('.notebook-outputs');
+    await expect(lastOutputs).toContainText('IPython kernel says hello, Folio Desk!', { timeout: 35_000 });
+    await expect(lastOutputs).toContainText('中文输入输出正常 ✅');
     await expect(page.locator('.notebook-cell').last().locator('.notebook-plain-output')).toHaveText('[0, 1, 4, 9, 16, 25]');
 
     // Close and reopen with companion already running: automatic kernel start is tested.
@@ -81,7 +123,7 @@ test('Notebook: offline reading, automatic IPython kernel start via Rust compani
   } finally {
     if (companion) {
       try {
-        await fetch('http://127.0.0.1:17321/api/kernel/stop', {
+        await fetch(`${COMPANION_BASE}/api/kernel/stop`, {
           method: 'POST',
           headers: { Origin: COMPANION_ORIGIN, 'Content-Type': 'application/json' },
           body: '{}',
@@ -90,14 +132,8 @@ test('Notebook: offline reading, automatic IPython kernel start via Rust compani
         // companion may already be stopping
       }
       companion.kill();
-    } else if (await healthOk()) {
-      // If an external test instance was left from an interrupted run, stop its kernel only.
-      await fetch('http://127.0.0.1:17321/api/kernel/stop', {
-        method: 'POST',
-        headers: { Origin: COMPANION_ORIGIN, 'Content-Type': 'application/json' },
-        body: '{}',
-      }).catch(() => {});
     }
+    fs.rmSync(CONFIG_PATH, { force: true });
     await context.close();
   }
 });

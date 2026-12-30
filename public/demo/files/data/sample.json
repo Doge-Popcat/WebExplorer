@@ -1,0 +1,7 @@
+{
+  "name": "Folio Desk",
+  "version": "0.1.0",
+  "localFirst": true,
+  "features": ["explorer", "editor", "markdown", "office-basic"],
+  "memoryPolicy": { "loadOnDemand": true, "disposeOnTabSwitch": true }
+}

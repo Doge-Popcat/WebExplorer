@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.toolchain/
+.npm-cache/
+.cargo-target/
+test-results/
+playwright-report/
+*.log
+.tmp/
+npm-install*.log

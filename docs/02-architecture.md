@@ -32,11 +32,12 @@
 没有后台 HTTP 服务、没有固定端口、没有远程脚本/CDN。
 ```
 
-## 2. 为什么是“扩展自己的页面”，而不是 content script？
+## 2. 为什么主体是“扩展自己的页面”，而不是 content script？
 
 - 只有扩展页面能同时使用 File System Access API、`chrome.storage`、WASM、动态模块、IndexedDB 句柄存储，并且拥有独立 CSP。
 - content script 无法直接访问 Chrome 扩展 API 的全部能力，且注入到用户网页中会遇到 CSP、样式冲突、内存驻留问题。
-- 所有功能集中在一个受控页面里，便于按标签卸载资源和统一测试。
+- 所有主要功能集中在一个受控页面里，便于按标签卸载资源和统一测试。
+- **v0.3.0 的例外**：只有可选的网页拖放接管使用一个很小的 content script（`drop-main.js`，默认不注册）。它不承担编辑/查看，只读 drop 的 `File` 快照，并把它们交给扩展来源的 `drop-receiver.html` 写成 OPFS 副本；真正的文件系统、查看器与保存逻辑仍在 `app.html`。跨来源不传 `FileSystemHandle`（会被丢弃），避免句柄绑定来源与页面生命周期导致的中断/并发写问题。
 
 ## 3. 目录结构（开发前规划）
 
@@ -300,3 +301,13 @@ type OpenTab = {
 ### 14.4 v0.2.7 增补：裸 `\mathop` 运算符
 
 - 用户公式 `...\mathop \bigcup }\,=\Omega $`；v0.2.4 trim 已识别为 inline math，但 KaTeX 0.19.5 报 `Got function '\bigcup' with no arguments as argument to '\mathop'`。`mathRepair.ts` fallback 候选在 `repairEnvironments` 末尾用正则把 `\mathop` 后可选空白、非 `{` 的单个 token（命令/单字符）包成 `\mathop{token}`；`\mathop{...}` 不变。新增用户原式 unit test（mathRepair 8 tests）与 demo/E2E 示例（inline 6、math-repaired 2）；Vitest 52、E2E 8 通过（`14-v0.2.7-mathop-operator.md`）。
+
+## 15. v0.3.0 架构增补：可选网页拖放与 OPFS 副本
+
+- **权限/注入**：manifest 增加静态 `scripting` 权限与 `optional_host_permissions: ["http://*/*","https://*/*"]`；`host_permissions` 仍仅 `http://127.0.0.1/*`。`drop-main.js` 在 `public/`，不是静态 manifest content script，只有用户保存 `browserFileDrop=true` 并授予可选权限后，`src/shared/dropAccess.ts` 才通过 `chrome.scripting.registerContentScripts` 注册（隔离世界、`document_start`、`persistAcrossSessions:true`、仅顶层 frame）。开启时尽力向已打开 http/https 标签 `executeScript` 注入，无需刷新；`permissions.onRemoved` 会让 background 重新核对并注销。关闭流程：保存设置（storage change 让已加载脚本 `active=false`）→注销→`permissions.remove`。
+- **拖放输入**：content script 以 capture 监听 `dragenter/dragover/drop`，判断受信 `Files` 拖放并 `preventDefault + stopImmediatePropagation`，显示封闭 Shadow DOM 提示层；Shift/Alt 时放行。`drop` 内**同步** `window.open(drop-receiver.html#token=<uuid>)` 以保留用户激活；同时同步抓取 `DataTransferItem.webkitGetAsEntry()`/`getAsFile()` 快照，再在 receiver ready 后递归读取 `FileEntry`/`DirectoryEntry`。上限：500 文件、300 MB、2000 目录、32 层最深。
+- **跨来源交接**：receiver 是扩展来源的普通页面（Vite 入口 `drop-receiver.html`，不依赖 React）；它向 opener 发送 `folio-drop-ready`，content script 只以 `File[]` + 相对路径/dirs 发回 `folio-drop-files`。实测 `File`/`ArrayBuffer` 可跨来源 `postMessage`，`FileSystemHandle` 不可（会被静默丢弃；`runtime.sendMessage` 只做 JSON 也丢方法）。`pagehide`/超时/错误都只影响本次 token；发送前校验 `event.source===window.opener`、token、http/https 来源。
+- **磁盘布局**：`navigator.storage.getDirectory() → folio-drop-imports/<uuid>/`。接收页 `src/drop-receiver/main.ts` 用 `src/shared/dropImport.ts` 做路径逐段规范化/Windows 名检查/重复与目录-文件祖先冲突检查；逐目录 `create:true`，逐文件 `createWritable`；任一失败 `removeEntry(id,{recursive:true})`。元数据（name/fileCount/autoOpenFile/totalBytes/importedAt）只在成功后写 `chrome.storage.session` 的 `folio:pendingDropImport:<uuid>`，然后 `location.replace(app.html?dropImport=<uuid>)`。
+- **App 接管**：`App` 启动 effect 在恢复上次工作区之前读取 query 并 `consumePendingDropImport`；成功后用 `WorkspaceState.kind='import'`、id `drop-<uuid>`、名称“拖放副本 · ...”，调用 `adoptWorkspace`；单文件且 `autoOpenFile` 存在则继续 `openFile`，否则留在 Explorer。import 工作区不写 `lastWorkspace`、不进入最近记录，因此刷新/关闭不会留下可并发打开同一副本的入口；原文件/原工作区不受影响。UI：topbar pill“拖放副本”、Explorer 侧栏“拖放导入 · OPFS 副本”、全屏 eyebrow“拖放导入副本 · 原文件未改动”，保存 toast 写“已保存到拖放副本：…”。
+- **权限边界**：没有任何远程上传。content script 只读用户本次拖入的 `File` 对象；receiver 不接受任意网页主动调用（只认 opener+token），但恶意来源仍可在用户拖放时把任意其能生成的文件导入为副本——不会获得原文件写权限。`scripting` 是静态权限，可选 host 授权范围是全部 http/https 页面（“任意网页拖放”的必要代价）；只在设置保存的用户手势里请求。`drop-main.js` 的 `state.active` 跟随 storage change，关闭后现有页面立刻放行事件；已注销的脚本刷新后不再存在。
+- **范围**：http/https 顶层网页（不含 edge://、chrome://、新标签页、扩展页面、内置 PDF 阅读器、file://、iframe 内部）。全局拖放只是副本入口，不写回原文件；要写回原文件仍用“打开文件夹”的句柄工作区（`kind='local'`）。

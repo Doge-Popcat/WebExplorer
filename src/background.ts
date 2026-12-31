@@ -1,4 +1,5 @@
 import { loadSettings } from './shared/settings';
+import { syncDropScripts } from './shared/dropAccess';
 
 const APP_PAGE = 'app.html';
 
@@ -36,6 +37,19 @@ async function openOnBoot(): Promise<void> {
   }
 }
 
+async function reconcileDropScripts(injectOpenTabs: boolean): Promise<void> {
+  try {
+    const settings = await loadSettings();
+    await syncDropScripts(settings.browserFileDrop, injectOpenTabs && settings.browserFileDrop);
+  } catch (error) {
+    console.error('[Folio Desk] drop content-script sync failed', error);
+  }
+}
+
+// Reconcile persisted dynamic registrations whenever the worker starts (e.g.
+// after an extension update or browser restart).
+void reconcileDropScripts(false);
+
 async function reloadExistingOnUpdate(): Promise<boolean> {
   const url = chrome.runtime.getURL(APP_PAGE);
   try {
@@ -60,6 +74,7 @@ async function reloadExistingOnUpdate(): Promise<boolean> {
 }
 
 chrome.runtime.onInstalled.addListener((details) => {
+  void reconcileDropScripts(true);
   if (details.reason === 'update') {
     // After reloading an unpacked extension an old app tab would keep running
     // the previous bundle (or become orphaned). Refresh it so the user never
@@ -76,6 +91,11 @@ chrome.runtime.onInstalled.addListener((details) => {
 
 chrome.runtime.onStartup.addListener(() => {
   void openOnBoot();
+  void reconcileDropScripts(true);
+});
+
+chrome.permissions.onRemoved.addListener(() => {
+  void reconcileDropScripts(false);
 });
 
 chrome.action.onClicked.addListener(() => {

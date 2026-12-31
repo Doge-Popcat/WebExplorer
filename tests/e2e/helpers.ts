@@ -24,9 +24,10 @@ export interface DeskSession {
  * Launch Edge with the unpacked dist extension in an isolated temporary profile.
  * We never use the user's normal Edge profile.
  */
-export async function launchDesk(options: { profile?: string; headless?: boolean } = {}): Promise<DeskSession> {
-  if (!fs.existsSync(path.join(DIST, 'manifest.json'))) {
-    throw new Error('dist/manifest.json is missing. Run npm run build first.');
+export async function launchDesk(options: { profile?: string; headless?: boolean; extensionDist?: string } = {}): Promise<DeskSession> {
+  const extensionDist = options.extensionDist ?? DIST;
+  if (!fs.existsSync(path.join(extensionDist, 'manifest.json'))) {
+    throw new Error(`${extensionDist}/manifest.json is missing. Run npm run build first.`);
   }
   const profile = options.profile ?? fs.mkdtempSync(path.join(PROJECT_ROOT, '.tmp', 'e2e-profile-'));
   const context = await chromium.launchPersistentContext(profile, {
@@ -34,8 +35,8 @@ export async function launchDesk(options: { profile?: string; headless?: boolean
     executablePath: EDGE_PATH,
     viewport: { width: 1440, height: 960 },
     args: [
-      `--disable-extensions-except=${DIST}`,
-      `--load-extension=${DIST}`,
+      `--disable-extensions-except=${extensionDist}`,
+      `--load-extension=${extensionDist}`,
       '--no-first-run',
       '--no-default-browser-check',
       '--disable-sync',

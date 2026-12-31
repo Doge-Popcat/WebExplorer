@@ -18,6 +18,7 @@ export default defineConfig({
       input: {
         app: path.resolve(root, 'app.html'),
         sandbox: path.resolve(root, 'sandbox-html.html'),
+        dropReceiver: path.resolve(root, 'drop-receiver.html'),
         background: path.resolve(root, 'src/background.ts'),
       },
       output: {

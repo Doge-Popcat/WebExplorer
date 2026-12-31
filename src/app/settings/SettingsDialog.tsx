@@ -332,6 +332,15 @@ export default function SettingsDialog({ settings, onClose, onSave }: Props) {
           {section === 'safety' && (
             <div className="settings-section">
               <h3><ShieldCheck size={17} /> 安全与交互</h3>
+              <Toggle
+                label="在网页上拖入文件时用 Folio Desk 打开副本"
+                description="开启后，把文件或文件夹拖到任意 http/https 网页并松开，会由 Folio Desk 接管并打开新标签页中的 OPFS 副本，代替浏览器默认打开/导航行为。原文件不会被修改；保存设置时需要授予访问这些网站的权限。按住 Shift 可临时交给网页默认处理；浏览器内部页面、PDF 阅读器、file:// 与 iframe 内的拖放不在接管范围。"
+                checked={draft.browserFileDrop}
+                onChange={(value) => update('browserFileDrop', value)}
+              />
+              <div className="settings-tip">
+                <strong>拖放副本：</strong>导入的内容会复制到浏览器私有的 OPFS 工作区，标题栏显示“拖放副本”。对副本的重命名、修改和保存不会写回原文件，不同次导入也互不覆盖，避免和原工作区或其他标签页争用同一文件。
+              </div>
               <Toggle label="删除前要求确认" description="关闭后右键删除会立即执行。文件系统 API 的删除不进回收站，强烈建议保持开启。" checked={draft.confirmDelete} onChange={(value) => update('confirmDelete', value)} />
               <div className="settings-tip settings-tip-warn">
                 <strong>关于数据安全：</strong>所有文件都在本机处理，没有任何上传。项目没有遥测、账号或远程脚本。删除、重命名会直接作用于你授权的工作区文件夹，请先备份重要文件。

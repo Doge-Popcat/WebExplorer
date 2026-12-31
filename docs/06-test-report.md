@@ -365,3 +365,34 @@ ${{A}_{i}}\bigcap {{A}_{j}}=\varnothing, i\ne j ,\underset{i=1}{\overset{n}{\mat
 - 扩展 manifest/dist **0.2.7**；Companion 0.2.1 未改；旧 0.2.6 zip 删除；新发布包 `release/folio-desk-0.2.7.zip`（6.34 MB），SHA-256 `d4ad16214eb4d6b6b90702b85cc3c652eee0a80264c4f2ea1fd60036b7e87164`。
 - Vitest **52 passed / 6 files**；Rust 8 passed（未改）；Playwright E2E **8 passed**（约 52.8s，17322 测试 Companion，默认 17321 保持运行）。
 - 说明见 [14-v0.2.7-mathop-operator.md](14-v0.2.7-mathop-operator.md)。
+
+## 14. v0.3.0 可选网页拖放导入（2026-12-31，第九版）
+
+### 14.1 范围与如何验收
+
+- 需求：拖拽文件进入普通浏览器窗口时打开新文件/资源管理器，可在设置中切换以替代浏览器默认功能；重点防范查看/修改冲突。
+- 实现：设置 `browserFileDrop`（默认关）+ 可选 http/https host 权限 + 动态 content script + `drop-receiver.html` 接收页 + 唯一 UUID 的 OPFS 副本。单文件直接进入查看器；文件夹/多项目进入全屏 Explorer；Shift/Alt 临时绕过。不会写回原文件。
+- 详细说明与边界见 [15-v0.3.0-browser-drop-import.md](15-v0.3.0-browser-drop-import.md)、架构见 [02-architecture.md](02-architecture.md) §15。
+
+### 14.2 自动化结果
+
+- Vitest **56 passed / 7 files**（新增 `dropImport.test.ts` 3 tests 与 `settings.test.ts` browserFileDrop 1 test）；Rust **8 passed** 未改。
+- Playwright **9 passed（1.0m）**，Edge 159，17322 测试 Companion，默认 17321 保持运行；新增 [browser-drop.spec.ts](../tests/e2e/browser-drop.spec.ts)：
+  1. 在独立临时扩展副本中预授予 http/https host（不修改生产 dist；生产安装时仍为可选权限）并开启设置；
+  2. 断言动态注册 `folio-browser-drop-main`，且开启前已打开的测试网页被立即注入；
+  3. CDP `Input.dispatchDragEvent` 拖入真实 `.md` 文件：原网页 URL/标题未变化；新标签进入 import 副本阅读器（topbar“拖放副本”、侧栏“OPFS 副本”）；读入内容正确；
+  4. 编辑副本 + Ctrl+S：阅读模式出现副本内追加标记，toast 显示保存，磁盘原文件内容逐字未变；
+  5. 拖入带 `nested/child.md` 的文件夹：进入 Explorer，列表保留嵌套目录和根文件，逐层打开子文件读到内容，原文件夹文件未变；
+  6. 关闭设置并保存：`getRegisteredContentScripts()` 不再含该脚本；测试记录无 pageerror/console error。
+- 回归：原 8 个 E2E（Markdown/公式、设置草稿、文件 CRUD、Office 往返、启动恢复、Notebook 真内核、全屏 Explorer、PDF 1/2/3 列）全部通过；公式断言保持 inline 6 / display 2 / `.math-repaired` 2 / `.math-error` 0。
+
+### 14.3 发布/交付
+
+- 扩展 manifest/dist **0.3.0**；Companion 仍 0.2.1（未改）；旧 `folio-desk-0.2.7.zip` 及 sha 删除。
+- 新发布包 `release/folio-desk-0.3.0.zip`（6.35 MB），SHA-256 `bdfccc71b65f8b236fe4057abf6973a4cbde5975d7ff07f3395f87ce2b196c9b`；zip 内包含 `folio-desk/`（含 `drop-main.js`、`drop-receiver.html`）、`companion/folio-companion.exe`、`kernel_worker.py` 等运行时与 README。
+- 已知边界：全局拖放仅副本，不写回原文件；只在 http/https 顶层普通网页生效（不含新标签页/edge://、扩展页、内置 PDF 阅读器、file:///iframe）；副本不进入最近列表/上次工作区，刷新/关闭后不会自动恢复 UI；上限 500 文件/300 MB/2000 目录/32 层。不允许写回原文件是有意的冲突隔离取舍，需要直接编辑原目录时用“打开文件夹”。
+
+### 14.4 关机/后台任务被杀的完整性复查
+
+- `git fsck --full` 无错误；工作树唯一短暂未跟踪项是 Vim `.main.rs.swp`，随后消失，未进 git/zip；没有任何已跟踪文件被损坏。
+- v0.2.7 发布包哈希与 `.sha256` 一致（删除前已核对）；52 个原单元测试通过；Companion 0.2.1 health 返回 `ok:true, kernelRunning:true`，用户进程未重启/未杀死；E2E 使用隔离的 17322 实例。

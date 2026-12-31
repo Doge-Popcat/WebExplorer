@@ -1,19 +1,20 @@
 # Folio Desk — 浏览器里的本地文件工作台
 
-> **WebExplorer / Folio Desk v0.2.7**。面向 Microsoft Edge 的 Manifest V3 扩展：拖入本机文件夹后，在独占全屏的资源管理器、代码/Markdown/PDF/Notebook 阅读器、图片/视频查看器与基础 Office 编辑器之间工作。文件处理在本机浏览器内完成；可选的本机 **Rust Companion** 在需要时提供真实 IPython 内核。
+> **WebExplorer / Folio Desk v0.3.0**。面向 Microsoft Edge 的 Manifest V3 扩展：拖入本机文件夹后，在独占全屏的资源管理器、代码/Markdown/PDF/Notebook 阅读器、图片/视频查看器与基础 Office 编辑器之间工作；开启可选设置后，**把文件/文件夹拖到任意普通 http/https 网页即可打开 OPFS 导入副本**。文件处理在本机浏览器内完成；可选的本机 **Rust Companion** 在需要时提供真实 IPython 内核。
 
-![Folio Desk 全屏文件资源管理器（v0.2.0 截图，功能沿用至 0.2.7）](docs/screenshots/v020-full-explorer.png)
+![Folio Desk 全屏文件资源管理器（v0.2.0 截图，功能沿用至 0.3.0）](docs/screenshots/v020-full-explorer.png)
 
 ## 立即使用
 
-1. **已经安装旧版本？** 不要直接用旧标签测试。打开 `edge://extensions` → 找到 Folio Desk → 点击**重新加载/刷新**；background 会尝试刷新已有工作台标签，若未自动刷新就关闭旧标签再点工具栏图标。确认顶栏/底部状态栏显示 **`v0.2.7`**。**0.2.2 至 0.2.7 只更新扩展**，Companion 保持 0.2.1，无需替换正在运行的 exe。如果仍是从 v0.2.0 升级，请先按 [0.2.1 hotfix](docs/08-v0.2.1-hotfix.md) 同时替换 `companion/folio-companion.exe` 与 `kernel_worker.py`（新 exe 约 376 KB，health 显示 `0.2.1`）。旧发布包已删除。
+1. **已经安装旧版本？** 不要直接用旧标签测试。打开 `edge://extensions` → 找到 Folio Desk → 点击**重新加载/刷新**；background 会尝试刷新已有工作台标签，若未自动刷新就关闭旧标签再点工具栏图标。确认顶栏/底部状态栏显示 **`v0.3.0`**。**0.2.2 至 0.3.0 只更新扩展**，Companion 保持 0.2.1，无需替换正在运行的 exe。如果仍是从 v0.2.0 升级，请先按 [0.2.1 hotfix](docs/08-v0.2.1-hotfix.md) 同时替换 `companion/folio-companion.exe` 与 `kernel_worker.py`（新 exe 约 376 KB，health 显示 `0.2.1`）。旧发布包已删除。v0.3.0 的网页拖放接管**默认关闭**；到“设置 → 安全与交互”开启并保存时才请求 http/https 可选权限。
 2. 全新安装：`edge://extensions` → 开启 **开发人员模式** → **加载解压缩的扩展**，选择：
    - 已构建好的 [`dist/`](dist/)（当前本机工作区已有；若从 GitHub 克隆，先执行 `npm ci && npm run build` 生成）
-   - 或解压 [`release/folio-desk-0.2.7.zip`](release/folio-desk-0.2.7.zip)，加载其中的 `folio-desk/`；zip 同时包含可选的 `companion/` 与 README
+   - 或解压 [`release/folio-desk-0.3.0.zip`](release/folio-desk-0.3.0.zip)，加载其中的 `folio-desk/`；zip 同时包含可选的 `companion/` 与 README
 3. 首次加载会自动打开工作台。以后浏览器启动时也会自动打开（可在“设置 → 启动”中关闭）。工具栏的 Folio Desk 图标也可以随时打开/聚焦工作台。
 4. 在欢迎页点击 **打开本机文件夹**，或直接把文件夹拖进页面。选择/授权后进入**全屏资源管理器**：双击文件夹进入、双击文件打开；打开文件后才是带侧栏与标签页的编辑器布局，顶栏“资源管理器”可回到全屏 Explorer。
-5. 不熟悉时先点击 **进入示例工作区**：16 个内置文件（含 PDF 报告与 Notebook）存放在 OPFS 虚拟磁盘中，不影响本机文件，适合试用所有查看/编辑功能。v1 示例升级到 v2 时只补充新文件，不覆盖已有示例修改。
-6. Notebook 运行代码（可选）：解压后双击运行 `companion/folio-companion.exe`，保持窗口开启。需要本机 Python 含 `jupyter_client`/`ipykernel`；细节见 [Companion README](companion/README.md)。
+5. **网页拖放导入（v0.3.0，可选）**：到“设置 → 安全与交互”开启“在网页上拖入文件时用 Folio Desk 打开副本”，点“保存设置”并在浏览器权限气泡中允许访问 http/https 网站。之后把文件拖到任意普通 http/https 网页并松开：单个文件直接在新标签页打开查看器，单个文件夹打开全屏 Explorer，多个项目也在 Explorer 中；原文件不会被修改，保存只写入 OPFS 副本。按住 Shift 可临时绕过；浏览器内部页面、PDF 阅读器、`file://` 和 iframe 不在接管范围。详见 [v0.3.0 更新说明](docs/15-v0.3.0-browser-drop-import.md)。
+6. 不熟悉时先点击 **进入示例工作区**：16 个内置文件（含 PDF 报告与 Notebook）存放在 OPFS 虚拟磁盘中，不影响本机文件，适合试用所有查看/编辑功能。v1 示例升级到 v2 时只补充新文件，不覆盖已有示例修改。
+7. Notebook 运行代码（可选）：解压后双击运行 `companion/folio-companion.exe`，保持窗口开启。需要本机 Python 含 `jupyter_client`/`ipykernel`；细节见 [Companion README](companion/README.md)。
 
 **环境**：Edge 120+（本机在 Edge 159 上验收），Windows 10/11。
 
@@ -22,6 +23,7 @@
 | 模块 | 已实现 | 备注 |
 |---|---|---|
 | 文件资源管理器 | **打开文件夹默认独占全屏 Explorer**：后退/前进/上一级/面包屑、搜索、列头排序、详细信息/大图标、Ctrl/Shift 多选、F2/Delete/Ctrl+A/Enter、工具栏与右键菜单、多选批量删除；编辑器布局保留原有侧栏目录树 | 新建/重命名/副本/复制/剪切/粘贴/下载/删除；无虚拟滚动、回收站与拖拽内部移动 |
+| 网页拖放导入 | v0.3.0：设置中开启后，在任意普通 http/https 顶层网页拖入文件/文件夹即由 Folio Desk 接管，打开新标签页中的 OPFS 导入副本；单文件直接查看，文件夹/多项目进入全屏 Explorer；按住 Shift/Alt 可临时交给网页默认 | **副本**，不改原文件；唯一 UUID 目录、校验路径/重复/大小，500 文件/300 MB/2000 目录/32 层上限；仅 http/https 顶层页面，不含新标签页、`edge://`、PDF 阅读器、`file://`、iframe；需在保存设置时授予可选 host 权限，默认关闭；副本为临时工作区，不进入最近列表/上次工作区 |
 | 文本/代码 | CodeMirror 6，按语言动态加载语法高亮、括号/引号自动闭合、自动补全、自动缩进、多光标、搜索、撤销/重做 | JS/TS/JSX/TSX、HTML、CSS、JSON、Markdown、Python、XML、C/C++、Java、Rust、SQL、YAML、Shell、PowerShell、TOML 等；其余为纯文本 |
 | Markdown | **Rust → WebAssembly** 引擎 `pulldown-cmark` + `ammonia` 消毒，任务列表、表格、脚注、删除线；**LaTeX 数学公式**支持 `$...$`、`$$...$$`、`\(...\)`、`\[...\]`，兼容 `$\alpha $` 内侧带空格写法；对行内 `align/gather/...` 自动换 aligned/gathered、对裸 `\mathop \bigcup` 自动包裹成 `\mathop{\bigcup}`、补齐导出缺失的结尾括号；**跨空行的 `$$ ... $$` 块会先折叠内部空白行**再识别；所有修复仅在解析失败/需要规范化时启用；浏览器端按需加载本地 KaTeX（含字体/CSS/HTML+MathML），只读 Markdown 与 Notebook Markdown 单元共用；相对链接与相对图片在应用内打开 | 原始 HTML 默认关闭；开启后仍走白名单消毒；代码块/行内代码中的公式不渲染；KaTeX 是数学子集而非完整 LaTeX，禁用 trust 命令（如 `\href`）；无法修复的语法错误仍显示红色原文/tooltip；无公式时不加载 KaTeX 资源；代码块高亮按需加载 |
 | HTML | 阅读 / 编辑切换；静态预览 `sandbox=""`；开启设置后使用 MV3 **sandbox 页面**执行脚本，独立 opaque origin、无扩展权限 | 相对 CSS/JS/图片等资源不是完整 HTTP 服务器，复杂页面可能不完整 |
@@ -33,7 +35,7 @@
 | DOCX | `docx-preview` 只读预览；基础编辑 = `mammoth` → contenteditable → `docx` 重建，保存前二次确认；保留粗体/斜体/下划线 | **会简化复杂格式**；不保证图片/页眉页脚/精确排版 |
 | XLSX | ExcelJS 读取/写回，单元格值与公式文本编辑、多工作表切换、扩大可视行列、↑/↓ 在行间移动焦点、Enter 向右 | 图表/条件格式/宏等不保证保留；不计算公式；显示上限 200 行 × 40 列 |
 | PPTX | JSZip + OOXML 解析，近似画布重建纯色背景和文本框；编辑文字片段写回对应 `<a:t>`，其余部件不动 | 不完整渲染图片/图表/动画/SmartArt/主题；不是高保真幻灯片编辑器 |
-| 设置 | 启动、外观、主题/强调色、编辑器、渲染与媒体、**Notebook 内核（自动启动/Companion 端口）**、安全与交互 | **草稿式修改**：取消/Esc 不保存；只有“保存设置”写入 `chrome.storage.local`；不会写工作区文件 |
+| 设置 | 启动、外观、主题/强调色、编辑器、渲染与媒体、**Notebook 内核（自动启动/Companion 端口）**、安全与交互（删除确认、**网页拖放接管**） | **草稿式修改**：取消/Esc 不保存；只有“保存设置”写入 `chrome.storage.local`；不会写工作区文件 |
 | 标签页 | 顶部文件标签支持**鼠标中键关闭**；脏标签仍会弹出保存/不保存/取消 | 扩展本身不依赖固定端口服务；Companion 是显式可选、只监听 loopback 的小文件；PDF/Notebook/Office 等按需加载 |
 
 ### 右键文件菜单
@@ -56,6 +58,7 @@
 9. **Notebook 的 IPython 内核需要手动运行 Companion**（`companion/folio-companion.exe`），它不安装系统服务、不自动开机；它监听 `127.0.0.1:17321` 供本扩展调用。**点击运行会执行真实 Python 代码**，请只运行可信 Notebook。内核工作目录默认 companion 目录，可在 `config.json` 修改；运行输出不写回 `.ipynb`；关闭 Notebook 标签不自动停内核（用“关闭内核”或退出 Companion）。
 10. **PDF 只读**：无文本选择/搜索/批注/书签；超大 PDF 的占位尺寸异步加载。全屏 Explorer 没有虚拟列表、回收站或内部拖拽移动，超大目录较慢。
 11. **Office 高保真迁移未完成**：本版仍为基础编辑；只做了 DOCX 下划线保留、XLSX 上下键导航等改进，完整浏览器 Office 或安全 Rust Office 后端是后续工作。
+12. **网页拖放接管是可选、范围有限的副本导入**：默认关闭；只对 http/https 顶层网页生效（不是浏览器标签栏/新标签页/内部页面/PDF 阅读器/`file://`/iframe）。为了不与原文件或其他标签页争用写入，它只复制成 OPFS 副本，**不会把修改写回原文件**；副本只存在于接收页打开的标签页中，刷新/关闭后不会出现在最近列表或自动恢复。每次导入上限 500 文件 / 300 MB / 2000 文件夹 / 32 层；若文件较多或很大，请改用“打开文件夹”。授权范围是全部 http/https 页面；不接受可不必开启。
 
 ## 开发
 
@@ -65,7 +68,7 @@ npm ci
 npm run build          # tsc --noEmit + vite build -> dist/
 npm test               # Vitest 单元测试
 npm run test:e2e       # Playwright + Edge，加载 dist/，独立临时配置
-npm run package        # build + 打包 release/folio-desk-0.2.7.zip（含 companion 0.2.1 运行时 + README）+ sha256
+npm run package        # build + 打包 release/folio-desk-0.3.0.zip（含 companion 0.2.1 运行时 + README）+ sha256
 ```
 
 WASM 引擎已随仓库提供（`src/generated/md-engine/`），普通构建无需 Rust。要修改引擎：
@@ -83,14 +86,16 @@ Companion（可选 IPython 内核桥）是独立的 Rust crate，源码见 `comp
 ```
 folio-desk/                         ← GitHub 仓库根目录 (WebExplorer)
 ├─ app.html / sandbox-html.html    扩展页面 / HTML 脚本沙箱页面
+├─ drop-receiver.html              网页拖放的扩展来源接收页（OPFS 副本导入 → app.html）
 ├─ public/
-│  ├─ manifest.json                MV3 清单（storage + 仅限 127.0.0.1 的 host 权限 + 固定扩展 key）
+│  ├─ manifest.json                MV3 清单（storage+scripting、默认仅 127.0.0.1 host、可选 http/https host、固定 key）
+│  ├─ drop-main.js                 可选的 http/https 拖放 content script（动态注册，默认不注入）
 │  ├─ icons/  demo/               图标与内置示例（含 docx/xlsx/pptx、PDF、Notebook、PNG/SVG/MP4）
 │  ├─ pdf/                         pdf.js 所需 CMap / 标准字体 / wasm，本地加载
 │  └─ vendor/mammoth.browser.min.js  官方 mammoth 浏览器 bundle，按需加载
 ├─ src/
 │  ├─ background.ts                onStartup/onInstalled 自动打开；action 图标
-│  ├─ shared/settings.ts           Settings 类型、默认值、归一化、chrome.storage 读写
+│  ├─ shared/                      settings、dropAccess（可选权限/动态脚本）、dropImport（OPFS 副本与交接）
 │  ├─ generated/md-engine/         Rust→WASM 的 JS 胶水、wasm、d.ts
 │  └─ app/
 │     ├─ App.tsx main.tsx app.css  应用壳、工作区/标签状态、CRUD、拖放、菜单
@@ -102,9 +107,10 @@ folio-desk/                         ← GitHub 仓库根目录 (WebExplorer)
 │     ├─ office/                   xlsxOps(ExcelJS)、docxOps(mammoth/docx)、pptxOps(JSZip/OOXML)
 │     └─ viewers/                  ViewerHost、TextViewer、MarkdownViewer、HtmlViewer、ImageViewer、MediaViewer、PdfViewer、NotebookViewer、Office 查看器
 ├─ companion/                      可选安全 Rust Companion（exe、config.json、kernel_worker.py、README、源码）
-├─ wasm/md-engine/                 Rust crate：pulldown-cmark + ammonia，`#![forbid(unsafe_code)]`，7 个单测
-├─ tests/unit/                     Vitest（34 tests）
-├─ tests/e2e/                      Playwright（Edge 扩展 8 个 E2E 场景，含 Notebook 真实 ipykernel）
+├─ src/drop-receiver/main.ts       接收页：校验、写入 OPFS、清理失败目录、交接到 App
+├─ wasm/md-engine/                 Rust crate：pulldown-cmark + ammonia，`#![forbid(unsafe_code)]`，8 个单测
+├─ tests/unit/                     Vitest（7 文件 56 tests）
+├─ tests/e2e/                      Playwright（Edge 扩展 9 个 E2E 场景，含 Notebook 真实 ipykernel、网页拖放导入）
 ├─ scripts/                        build-wasm、run-tool、make-icons、make_demo、package
 ├─ docs/                           需求、架构、注意事项、开发日志、网络排障、测试报告、截图、第三方说明
 └─ release/                       打包 zip + sha256（加入 git，可直接下载）
@@ -117,18 +123,19 @@ folio-desk/                         ← GitHub 仓库根目录 (WebExplorer)
 - **Rust 边界**：Markdown 解析/消毒使用安全 Rust → WASM；可选 Companion 的 HTTP 边界、配置校验、进程桥使用安全 Rust 编译为本机 exe（`#![forbid(unsafe_code)]`，std + serde）。IPython 本体仍是 Python（由 jupyter_client 启动 ipykernel）；浏览器 UI/文件系统、CodeMirror、PDF.js、Office 库为浏览器原生 JS/TS，由 TypeScript 薄桥接。
 - **按需加载**：React.lazy 查看器；CodeMirror 与每种语言包按文件扩展名动态 import；Markdown WASM 首次打开 md 才加载；highlight.js 仅在存在 fenced code 时加载；docx-preview、mammoth、ExcelJS、JSZip 各自分块。切换标签卸载活动查看器，Office 草稿是可序列化内存数据，不依赖组件存活。
 - **HTML 安全**：静态预览剥离 `<script>` + sandbox 无脚本权限；开启脚本后用 `sandbox-html.html`（Manifest V3 sandbox page，独立 opaque origin，无扩展 API）。Markdown 原始 HTML 经 ammonia 清洗；Notebook 的 HTML 输出只在 `sandbox=""` iframe 中呈现。
+- **可选网页拖放**：默认没有网页 host 权限、也不注入 content script。用户在设置中开启后请求 `http://*/*`/`https://*/*` 可选权限并动态注册 `drop-main.js`；drop 时同步打开 `drop-receiver.html`，跨来源只传 `File`（不传句柄），接收页写入唯一 UUID 的 OPFS 副本再交给 `app.html?dropImport=`；导入工作区 `kind='import'`，不写回原文件、不进入最近/上次工作区，避免与原工作区/其他标签冲突。浏览器内部页面、`file://`、PDF 阅读器和 iframe 不在范围。
 - **PDF/Notebook 按需**：PdfViewer/pdf.js/worker 只在打开 PDF 时加载，canvas 只在近视口页存在；NotebookViewer 只在打开 ipynb 时加载；IPython 内核只在 Companion 运行且打开 Notebook/运行单元时启动，可一键关闭。
 
 ## 验证结果
 
 - **Rust**：`cargo test` **8 passed**（渲染、GFM 表格/任务列表、原始 HTML 过滤/消毒、`javascript:` 链接、硬换行、代码语言 class；v0.2.3 新增数学占位符/代码隔离测试）。
-- **Vitest**：6 个测试文件，**52 passed**（v0.2.4 的 [tex.test.ts](tests/unit/tex.test.ts) 10 tests；v0.2.5 起 [mathRepair.test.ts](tests/unit/mathRepair.test.ts) 8 tests，含用户原始 `\mathop \bigcup` 公式、跨空行 `$$` 折叠、代码隔离与嵌套 environment 覆盖）。
-- **Playwright E2E**：**8 个场景全部通过**（v0.2.7 最终复跑约 52.8s，Edge 159，独立临时配置，详见 [测试报告](docs/06-test-report.md) §6–§13）：原 5 个场景回归（含中键关闭标签）；全屏 Explorer（导航/搜索/排序/视图/多选/键盘）；PDF（6 页示例、每行 1/2/3 页布局、懒渲染）；Notebook（离线阅读已有输出、“启动 Companion → 连接 → 运行真实 ipykernel 单元 → 关闭重开自动启动 → 关闭内核”、中文/emoji 回归、运行中无布局抖动、每单元耗时显示）；**Markdown/Notebook 公式断言（6 个 inline + 2 个 display，其中 display 积分块故意带空行；inline align 与裸 `\mathop \bigcup` 公式分别走自动修复 `.math-repaired`=2；`.math-error`=0、无红色错误 span、代码内不渲染、KaTeX CSS 计算样式生效）**。
+- **Vitest**：7 个测试文件，**56 passed**（v0.2.4 的 [tex.test.ts](tests/unit/tex.test.ts) 10 tests；v0.2.5 起 [mathRepair.test.ts](tests/unit/mathRepair.test.ts) 8 tests；v0.3.0 新增 [dropImport.test.ts](tests/unit/dropImport.test.ts) 3 tests 与 browserFileDrop 设置校验）。
+- **Playwright E2E**：**9 个场景全部通过**（v0.3.0 最终复跑约 1.0 分钟，Edge 159，独立临时配置，详见 [测试报告](docs/06-test-report.md) §6–§14）：原 8 个场景（Markdown/数学、设置草稿、文件操作、Office、启动恢复、Notebook 真实 ipykernel、全屏 Explorer、PDF）；新增**浏览器网页拖放**：保存设置即注册并注入已打开的普通网页、CDP 真实拖入文件后新标签打开副本且不导航原页面、编辑并保存只改副本不改磁盘原文件、嵌套文件夹进入 Explorer、关闭设置注销 content script。公式断言仍为 inline 6 + display 2，`.math-repaired`=2、`.math-error`=0。
 - **桌面实测**（CUA 控制可见 Edge 159）：真实系统文件夹选择 + 权限提示、目录树展开、Markdown 相对链接、右键菜单、重命名、真实磁盘编辑并 Ctrl+S 保存、图片、视频播放、真实 XLSX 打开、新建与永久删除；另用 Edge DevTools 协议发送文件夹拖放事件（真实本机目录），CUA 点击 Edge 的保存更改授权气泡，工作区成功加载。截图在 [`docs/screenshots/desktop/`](docs/screenshots/desktop/)。
 - **按需加载/内存抽样**：欢迎页仅加载外壳（JSHeap ~3.3 MB）；进入示例树 ~4.2 MB；打开 Markdown 后 ~4.9 MB，且只新增 MarkdownViewer chunk 与 WASM；打开 XLSX 后才加载 `exceljs.min-*.js` 等 chunk，堆 ~8.2 MB；关闭 XLSX 标签并强制 GC 后 ~6.9 MB，DOM 中 `.xlsx-grid` 数量为 0。已加载的 ES module 缓存不会自动卸载，但远低于“同时启用所有引擎”的量级。详见测试报告。
 - 完整截图、逐项验收、未完成项和已知缺陷见 [测试报告](docs/06-test-report.md)。
 
-> v0.2.7 的裸 `\mathop \bigcup` 运算符修复见 [v0.2.7 更新说明](docs/14-v0.2.7-mathop-operator.md)；v0.2.6 的跨空行 `$$...$$` 块公式修复见 [v0.2.6 更新说明](docs/13-v0.2.6-display-math-blank-lines.md)；v0.2.5 的 KaTeX 失败公式自动修复见 [v0.2.5 更新说明](docs/12-v0.2.5-math-repair.md)；v0.2.4 修复带空格的 `$ ... $` 见 [v0.2.4 更新说明](docs/11-v0.2.4-math-padding.md)；v0.2.3 的 Markdown LaTeX 公式渲染见 [v0.2.3 更新说明](docs/10-v0.2.3-math.md)；v0.2.2 的 Notebook 运行稳定性与耗时显示见 [v0.2.2 更新说明](docs/09-v0.2.2-notebook-timing.md)；中文 Windows 内核连接 hotfix 见 [v0.2.1 修复说明](docs/08-v0.2.1-hotfix.md)。v0.2.0 的完整功能/边界见 [v0.2.0 发布说明](docs/07-v0.2.0-release-notes.md)。
+> v0.3.0 的网页拖放导入见 [v0.3.0 更新说明](docs/15-v0.3.0-browser-drop-import.md)；v0.2.7 的裸 `\mathop \bigcup` 运算符修复见 [v0.2.7 更新说明](docs/14-v0.2.7-mathop-operator.md)；v0.2.6 的跨空行 `$$...$$` 块公式修复见 [v0.2.6 更新说明](docs/13-v0.2.6-display-math-blank-lines.md)；v0.2.5 的 KaTeX 失败公式自动修复见 [v0.2.5 更新说明](docs/12-v0.2.5-math-repair.md)；v0.2.4 修复带空格的 `$ ... $` 见 [v0.2.4 更新说明](docs/11-v0.2.4-math-padding.md)；v0.2.3 的 Markdown LaTeX 公式渲染见 [v0.2.3 更新说明](docs/10-v0.2.3-math.md)；v0.2.2 的 Notebook 运行稳定性与耗时显示见 [v0.2.2 更新说明](docs/09-v0.2.2-notebook-timing.md)；中文 Windows 内核连接 hotfix 见 [v0.2.1 修复说明](docs/08-v0.2.1-hotfix.md)。v0.2.0 的完整功能/边界见 [v0.2.0 发布说明](docs/07-v0.2.0-release-notes.md)。
 
 ## 文档索引
 
@@ -147,6 +154,7 @@ folio-desk/                         ← GitHub 仓库根目录 (WebExplorer)
 - [v0.2.5 KaTeX 部分错误公式自动修复](docs/12-v0.2.5-math-repair.md)
 - [v0.2.6 跨空行 `$$ ... $$` 块公式修复](docs/13-v0.2.6-display-math-blank-lines.md)
 - [v0.2.7 裸 `\mathop \bigcup` 运算符修复](docs/14-v0.2.7-mathop-operator.md)
+- [v0.3.0 网页拖放导入（OPFS 副本）](docs/15-v0.3.0-browser-drop-import.md)
 - [Companion 使用与 API 文档](companion/README.md)
 
 ## 仓库

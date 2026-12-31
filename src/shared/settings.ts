@@ -22,6 +22,8 @@ export interface Settings {
   confirmDelete: boolean;
   companionPort: number;
   notebookAutoStartKernel: boolean;
+  /** Opt-in: dragged files/folders on ordinary web pages open as OPFS import copies. */
+  browserFileDrop: boolean;
 }
 
 export const SETTINGS_KEY = 'settings';
@@ -47,6 +49,7 @@ export const DEFAULT_SETTINGS: Settings = {
   confirmDelete: true,
   companionPort: 17321,
   notebookAutoStartKernel: true,
+  browserFileDrop: false,
 };
 
 const THEMES: ThemeMode[] = ['system', 'light', 'dark'];
@@ -92,6 +95,7 @@ export function normalizeSettings(raw: unknown): Settings {
         ? companionPort
         : DEFAULT_SETTINGS.companionPort,
     notebookAutoStartKernel: bool('notebookAutoStartKernel'),
+    browserFileDrop: bool('browserFileDrop'),
   };
 }
 

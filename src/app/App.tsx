@@ -32,6 +32,8 @@ import {
   saveSettings,
   type Settings,
 } from '../shared/settings';
+import { requestDropHostAccess, revokeDropHostAccess, syncDropScripts } from '../shared/dropAccess';
+import { consumePendingDropImport } from '../shared/dropImport';
 import {
   classifyFile,
   canToggleMode,
@@ -272,10 +274,12 @@ export default function App() {
     } catch (reason) {
       notify(describeFsError(reason), 'error');
     }
-    try {
-      await setLastWorkspace(next.kind === 'demo' ? { kind: 'demo' } : { kind: 'local', id: next.id });
-    } catch {
-      // last-workspace preference is best-effort
+    if (next.kind !== 'import') {
+      try {
+        await setLastWorkspace(next.kind === 'demo' ? { kind: 'demo' } : { kind: 'local', id: next.id });
+      } catch {
+        // last-workspace preference is best-effort
+      }
     }
     await refreshRecent();
   }
@@ -299,6 +303,49 @@ export default function App() {
         }
         if (cancelled) return;
         setRecent(records);
+
+        // A browser-wide drop opens drop-receiver.html, which hands off one
+        // one-shot OPFS import here. It must win over last-workspace restore.
+        const pendingImportId = new URLSearchParams(window.location.search).get('dropImport');
+        if (pendingImportId) {
+          try {
+            const pending = await consumePendingDropImport(pendingImportId);
+            if (cancelled) return;
+            window.history.replaceState(null, '', window.location.pathname);
+            if (pending) {
+              setBusy('正在打开拖放导入副本…');
+              try {
+                const label = `拖放副本 · ${pending.meta.name}`;
+                await adoptWorkspace({
+                  id: `drop-${pending.meta.id}`,
+                  name: label,
+                  kind: 'import',
+                  handle: pending.handle,
+                });
+                if (cancelled) return;
+                if (pending.meta.autoOpenFile) {
+                  const opened = await openFile(pending.meta.autoOpenFile);
+                  if (opened) {
+                    notify('已打开拖放导入副本；原文件不会被修改。', 'success');
+                  } else {
+                    notify('拖放文件已导入，但无法打开该文件。', 'error');
+                  }
+                } else {
+                  notify(
+                    `已导入 ${pending.meta.fileCount} 个文件为 OPFS 副本；原文件不会被修改。`,
+                    'success',
+                  );
+                }
+                return;
+              } finally {
+                if (!cancelled) setBusy(null);
+              }
+            }
+          } catch (reason) {
+            if (!cancelled) notify(describeFsError(reason), 'error');
+          }
+        }
+
         if (!loaded.restoreLastWorkspace) return;
         const last = await getLastWorkspace();
         if (cancelled || !last) return;
@@ -746,7 +793,12 @@ export default function App() {
           ),
         );
       }
-      if (!quiet) notify(`已保存：${tab.name}`, 'success');
+      if (!quiet) {
+        notify(
+          workspaceRef.current?.kind === 'import' ? `已保存到拖放副本：${tab.name}` : `已保存：${tab.name}`,
+          'success',
+        );
+      }
       return true;
     } catch (reason) {
       notify(`保存失败：${describeFsError(reason)}`, 'error');
@@ -1201,8 +1253,23 @@ export default function App() {
   };
 
   async function saveSettingsFromDialog(next: Settings): Promise<Settings> {
+    if (next.browserFileDrop) {
+      // chrome.permissions.request requires the user gesture from the Save click.
+      const granted = await requestDropHostAccess();
+      if (!granted) {
+        throw new Error('需要授予“访问 http/https 网站”的权限，才能接管网页拖放。可以在保存时允许该权限，或保持此选项关闭。');
+      }
+    }
     const saved = await saveSettings(next);
     setSettings(saved);
+    try {
+      const active = await syncDropScripts(saved.browserFileDrop, saved.browserFileDrop);
+      if (saved.browserFileDrop && !active) {
+        throw new Error('内容脚本未注册；请检查网站访问权限后再次保存设置');
+      }
+    } finally {
+      if (!saved.browserFileDrop) await revokeDropHostAccess();
+    }
     notify('设置已保存并立即生效', 'success');
     return saved;
   }
@@ -1239,7 +1306,9 @@ export default function App() {
           <span className="topbar-path">
             {workspace ? (
               <>
-                <span className="topbar-pill">{workspace.kind === 'demo' ? '示例' : '本机'}</span>
+                <span className="topbar-pill">
+                  {workspace.kind === 'demo' ? '示例' : workspace.kind === 'import' ? '拖放副本' : '本机'}
+                </span>
                 <span>{workspace.name}</span>
                 {showExplorer ? (
                   <><span className="topbar-slash">/</span><span className="topbar-file">文件资源管理器</span></>

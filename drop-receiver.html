@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>拖放导入 — Folio Desk</title>
+    <style>
+      :root { font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; color: #1e293b; background: #f4f6fb; }
+      @media (prefers-color-scheme: dark) { :root { color: #e5e7eb; background: #121722; } .card { background: rgba(24, 31, 45, .94) !important; border-color: #30394b !important; } }
+      * { box-sizing: border-box; }
+      body { min-height: 100vh; margin: 0; display: grid; place-items: center; padding: 24px; }
+      .card { width: min(560px, 100%); padding: 34px 36px; border: 1px solid #dce2ee; border-radius: 18px; background: rgba(255,255,255,.94); box-shadow: 0 18px 50px rgba(28, 45, 80, .12); }
+      .eyebrow { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #64748b; font-weight: 700; }
+      h1 { margin: 14px 0 10px; font-size: 22px; line-height: 1.35; }
+      p { margin: 0; color: #64748b; line-height: 1.7; font-size: 14px; }
+      .progress { display: flex; align-items: center; gap: 12px; margin-top: 24px; }
+      .spinner { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #c7d2e6; border-top-color: #2563eb; animation: spin 850ms linear infinite; flex: 0 0 auto; }
+      .failed .spinner { display: none; }
+      .failed h1 { color: #b42318; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2s; } }
+      button { margin-top: 22px; padding: 9px 16px; border: 1px solid #cbd5e1; border-radius: 9px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <main id="card" class="card">
+      <div class="eyebrow">Folio Desk · 拖放导入</div>
+      <h1 id="receiver-title">正在连接来源页面…</h1>
+      <p id="receiver-detail">文件会先复制为浏览器内的 OPFS 副本，原文件不会被修改。</p>
+      <div class="progress" aria-hidden="true"><span class="spinner"></span></div>
+      <button id="receiver-close" type="button" hidden>关闭此标签页</button>
+    </main>
+    <script type="module" src="./src/drop-receiver/main.ts"></script>
+  </body>
+</html>

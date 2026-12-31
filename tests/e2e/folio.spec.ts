@@ -332,11 +332,13 @@ test('image and video viewers plus Office round-trips', async () => {
         const response = await fetch(chrome.runtime.getURL('manifest.json'));
         return response.text();
       }),
-    ) as { permissions: string[]; host_permissions?: string[] };
-    expect(manifest.permissions).toEqual(['storage']);
-    // v0.2.0 adds exactly one narrowly scoped local host permission for the
-    // optional Companion HTTP API; there are no web host permissions.
+    ) as { permissions: string[]; host_permissions?: string[]; optional_host_permissions?: string[] };
+    expect(manifest.permissions).toEqual(['storage', 'scripting']);
+    // Companion HTTP stays narrowly scoped. The only web host access is the
+    // opt-in optional permission for browser-wide drop import; it is not
+    // granted during installation.
     expect(manifest.host_permissions).toEqual(['http://127.0.0.1/*']);
+    expect(manifest.optional_host_permissions).toEqual(['http://*/*', 'https://*/*']);
     expect(errors).toEqual([]);
   } finally {
     await context.close();

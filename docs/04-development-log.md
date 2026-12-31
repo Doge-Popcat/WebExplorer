@@ -262,3 +262,30 @@ release/folio-desk-0.2.0.zip (+ .sha256)
 
 ### 文档
 - 新增 `docs/14-v0.2.7-mathop-operator.md`；更新 README、06、01、04、13、02、companion README 索引。
+
+## 2026-12-31 v0.3.0（可选：浏览器网页拖放导入 OPFS 副本）
+
+### 用户需求
+- 拖拽文件进入普通浏览器窗口时，希望像打开新文件/文件资源管理器一样由 Folio Desk 接管，可在设置中调整以代替浏览器默认行为；同时要谨慎处理查看/修改冲突。另要求检查上次关机/后台任务被杀后是否有文件损坏。
+
+### 关键调研/取舍
+- Edge 159 实测：ordinary page 的 `DataTransferItem.getAsFileSystemHandle()` 在 isolated content script 的 drop 回调内**同步调用**可以拿到文件句柄；但 `chrome.runtime.sendMessage` 用 JSON 序列化，句柄变 `{}`；`window.postMessage` 跨来源发送 handle 会被静默丢弃（ready/hello 消息能到，带 handle 的消息不到）。只发 `File`/`ArrayBuffer` 跨来源能到。
+- 因此全局拖放采用 **File 快照 → 扩展来源接收页 → OPFS 唯一 UUID 副本**，不尝试写回原文件；原文件/原句柄不进入写入链路，从根上避免浏览器默认导航、网页自身 drop、其他标签/工作区之间的写冲突。直接打开原文件夹仍用既有 `kind='local'` 工作区。
+- 可行方案：content script 同步 `window.open(drop-receiver.html#token=uuid)`（保住用户激活，否则弹窗拦截/异步丢 drop 数据），接收页发 ready，content script 在 receiver ready 后递归读 `FileSystemEntry` 并 `postMessage` File 数组；测试证明有效。
+- 补充：直接注入 MAIN world 或动态把 iframe 拖入时启用 hit-test 的方案在 CDP 的无头实测中不可靠，未采用；改用始终 opt-in 的隔离世界 content script + 新标签接收页。
+
+### 实施
+- 设置：`Settings.browserFileDrop` 默认 false，`normalizeSettings` 单测；SettingsDialog“安全与交互”新增开关/副本说明，仍只在保存时生效。
+- 权限：manifest 增 `scripting`、`optional_host_permissions: ["http://*/*","https://*/*"]`、`web_accessible_resources: ["drop-receiver.html"]`；host_permissions 仍仅 loopback。新增 `src/shared/dropAccess.ts`：权限检测/请求/撤销、动态注册/注销、幂等串行、向已打开 http/https 标签注入；background 在启动/安装/权限移除时核对。
+- 内容脚本：`public/drop-main.js`（默认不注入；开启后才动态注册；isolated world）；文件拖入捕获、Shadow DOM 提示、Shift/Alt 放行、真实事件校验、同步抓取 entries、先开 receiver、握手后收集并发送 File/目录结构；上限 500 文件 / 300 MB / 2000 文件夹 / 32 层；storage.onChanged 立即停用。
+- 接收页：`drop-receiver.html` + Vite `drop-receiver` 入口 + `src/drop-receiver/main.ts`；校验 opener/token/http(s)，校验路径/重名/文件目录冲突/大小，写入 `folio-drop-imports/<uuid>`，失败递归清理；`chrome.storage.session` 交接并 `location.replace(app.html?dropImport=...)`。
+- App：boot effect 优先消费 `dropImport`（跳过恢复旧工作区）；`WorkspaceState.kind` 增加 `'import'`；`adoptWorkspace` 对 import 不写 last workspace；单文件调用 openFile，文件夹/多文件进入 Explorer；侧栏/全屏 eyebrow/topbar pill/保存 toast 标明副本；新增 `src/shared/dropImport.ts` 路径/元数据/OPFS helpers。
+- 版本：扩展 package/lock/manifest 0.3.0；Companion 0.2.1 未改；新增 `docs/15-v0.3.0-browser-drop-import.md` 与发布包 `release/folio-desk-0.3.0.zip`（生成后删旧 0.2.7 zip）。
+
+### 验证
+- Vitest：**56 passed / 7 files**（新增 dropImport 3 tests、settings 1 test）。
+- Playwright full E2E：**9 passed（约 1.0 分钟）**，17322 测试 Companion；新增 `tests/e2e/browser-drop.spec.ts`（生产 manifest 用测试副本预授予 http/https 可选权限，以避开无头无法点击的原生权限气泡）：保存设置→注册+注入已打开页面→CDP 拖入文件→新标签副本→编辑保存原磁盘文件字节不变→拖入嵌套文件夹→关闭设置注销；其余 8 场景回归通过。Rust 8 passed 未改。
+- 完整性复查（关机/后台任务被杀后）：`git fsck --full` 正常、git 无已跟踪改动、v0.2.7 zip 哈希与 `.sha256` 一致、原 52 单测通过、Companion 0.2.1 health ok/kernelRunning（新 PID 10428，未杀）。未发现文件损坏；短暂出现过的 `.main.rs.swp` 为未跟踪临时文件，随后消失，未进入版本库。
+
+### 文档
+- 新增 `docs/15-v0.3.0-browser-drop-import.md`；更新 README、docs/01、02、04、06。

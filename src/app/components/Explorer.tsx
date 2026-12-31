@@ -131,7 +131,15 @@ export default function Explorer({
         <button className="workspace-card" onClick={onOpenChooser} title="切换或打开工作区">
           <span className="workspace-mark"><FolderKanban size={18} /></span>
           <span className="workspace-meta">
-            <span className="workspace-eyebrow">{workspace ? (workspace.kind === 'demo' ? '内置示例 · OPFS' : '本机文件夹') : '本地工作区'}</span>
+            <span className="workspace-eyebrow">
+              {workspace
+                ? workspace.kind === 'demo'
+                  ? '内置示例 · OPFS'
+                  : workspace.kind === 'import'
+                    ? '拖放导入 · OPFS 副本'
+                    : '本机文件夹'
+                : '本地工作区'}
+            </span>
             <span className="workspace-name">{workspace?.name ?? '选择工作区'}</span>
           </span>
           <ChevronsUpDown size={15} className="workspace-switch-icon" />

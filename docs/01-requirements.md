@@ -3,7 +3,7 @@
 > 版本：0.1（2026-12-30，开发前基线）  
 > 产品名：**Folio Desk** —— 运行在 Edge 标签页里的本地文件工作台。
 
-> **实施状态（2026-12-30）**：v0.1.0 P0 功能已落地并通过自动/桌面测试；**v0.2.0** 增补独占全屏 Explorer、标签中键关闭、PDF 阅读（每行 1/2/3 页）、Notebook 阅读 + 可选安全 Rust Companion 的 IPython 内核；**v0.2.1** 修复中文 Windows 内核编码问题；**v0.2.2** 消除 Notebook 运行时的顶部提示抖动并默认显示每单元耗时；**v0.2.3–0.2.4** 逐步补齐 Markdown/Notebook Markdown 的 LaTeX 数学公式识别（KaTeX 按需加载）；**v0.2.5** KaTeX 解析失败公式自动修复回退；**v0.2.6** 跨空行 `$$...$$` 块公式修复；**v0.2.7** 裸 `\mathop \bigcup` 运算符包裹修复。详见 [v0.2.7 说明](14-v0.2.7-mathop-operator.md)、[v0.2.6 说明](13-v0.2.6-display-math-blank-lines.md)、[v0.2.5 说明](12-v0.2.5-math-repair.md)、[v0.2.4 说明](11-v0.2.4-math-padding.md)、[v0.2.3 说明](10-v0.2.3-math.md)、[v0.2.2 说明](09-v0.2.2-notebook-timing.md)、[v0.2.1 hotfix](08-v0.2.1-hotfix.md)、[v0.2.0 发布说明](07-v0.2.0-release-notes.md) 和 [测试报告](06-test-report.md)。P2 的 PotPlayer/ffmpeg 自动联动、完整 Office 迁移和 P3 终端不在本版本内，仍在 §6 路线图。
+> **实施状态（2026-12-31）**：v0.1.0 P0 功能已落地并通过自动/桌面测试；**v0.2.0** 增补独占全屏 Explorer、标签中键关闭、PDF 阅读（每行 1/2/3 页）、Notebook 阅读 + 可选安全 Rust Companion 的 IPython 内核；**v0.2.1** 修复中文 Windows 内核编码问题；**v0.2.2** 消除 Notebook 运行时的顶部提示抖动并默认显示每单元耗时；**v0.2.3–0.2.4** 逐步补齐 Markdown/Notebook Markdown 的 LaTeX 数学公式识别（KaTeX 按需加载）；**v0.2.5** KaTeX 解析失败公式自动修复回退；**v0.2.6** 跨空行 `$$...$$` 块公式修复；**v0.2.7** 裸 `\mathop \bigcup` 运算符包裹修复；**v0.3.0** 增加默认关闭的网页文件拖放接管：把文件/文件夹拖到任意普通 http/https 顶层网页时打开新标签页中的 OPFS 副本（单文件直接查看，文件夹/多项目进入 Explorer），不写回原文件。详见 [v0.3.0 说明](15-v0.3.0-browser-drop-import.md)、[v0.2.7 说明](14-v0.2.7-mathop-operator.md)、[v0.2.6 说明](13-v0.2.6-display-math-blank-lines.md)、[v0.2.5 说明](12-v0.2.5-math-repair.md)、[v0.2.4 说明](11-v0.2.4-math-padding.md)、[v0.2.3 说明](10-v0.2.3-math.md)、[v0.2.2 说明](09-v0.2.2-notebook-timing.md)、[v0.2.1 hotfix](08-v0.2.1-hotfix.md)、[v0.2.0 发布说明](07-v0.2.0-release-notes.md) 和 [测试报告](06-test-report.md)。P2 的 PotPlayer/ffmpeg 自动联动、完整 Office 迁移和 P3 终端不在本版本内，仍在 §6 路线图。
 
 ## 1. 产品目标
 
@@ -81,12 +81,13 @@
   - 维护：恢复默认设置、清理最近工作区。
 - **F-21 草稿式修改**：打开对话框生成草稿；取消/Esc/点击关闭不保存任何更改；只有“保存设置”原子写入。写入后页面即时应用主题等无需刷新。
 - **F-22 设置健壮性**：读取时与默认值合并、类型校验、版本字段；损坏值回退。
+- **F-23 可选网页拖放接管（v0.3.0）**：设置“安全与交互”新增 `browserFileDrop`（默认 false）。开启并保存时请求 `http://*/*`/`https://*/*` 可选权限、动态注册隔离世界 content script；把文件/文件夹拖到任意普通 http/https 顶层网页，在新标签页打开 OPFS 副本（单文件直达查看器，文件夹/多项目进入全屏 Explorer），不修改原文件；按住 Shift 可绕过；关闭时注销脚本并移除可选权限。仅副本，最多 500 文件/300 MB/2000 目录/32 层；不含浏览器内部页面、PDF 阅读器、`file://` 与 iframe。
 
 ### 3.4 启动与后台（P0）
 
 - **F-30** 浏览器启动时后台 Service Worker 读取设置，`autoOpenOnStartup=true` 时若不存在本扩展工作台标签则打开一个；已有则不重复打开。
 - **F-31** 工具栏图标单击打开/聚焦工作台；不依赖 `chrome.runtime.onStartup` 保持长期运行，on-demand 唤醒。
-- **F-32** 不声明宽泛的 `<all_urls>`/`file:///*` 主机权限；不申请与功能无关的权限。
+- **F-32** 安装时不声明宽泛的 `<all_urls>`/`file:///*` 主机权限；不申请与功能无关的权限。v0.3.0 的 http/https 网页访问仅作为 `optional_host_permissions`，默认未授予，只有在设置中明确开启网页拖放并保存时才请求。
 
 ### 3.5 可维护性与测试（P0）
 

@@ -34,4 +34,10 @@ describe('settings validation', () => {
     expect(normalizeSettings({ companionPort: 70000 }).companionPort).toBe(DEFAULT_SETTINGS.companionPort);
     expect(normalizeSettings({ companionPort: 'abc' }).companionPort).toBe(DEFAULT_SETTINGS.companionPort);
   });
+
+  it('defaults the browser-wide drop takeover to off and only accepts booleans', () => {
+    expect(DEFAULT_SETTINGS.browserFileDrop).toBe(false);
+    expect(normalizeSettings({ browserFileDrop: true }).browserFileDrop).toBe(true);
+    expect(normalizeSettings({ browserFileDrop: 'yes' }).browserFileDrop).toBe(false);
+  });
 });

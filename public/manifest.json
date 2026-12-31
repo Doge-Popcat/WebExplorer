@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Folio Desk — 本地文件工作台",
   "short_name": "Folio Desk",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "在 Edge 中拖入本机文件夹：全屏资源管理器、代码/Markdown/Notebook/PDF、图片/视频、基础 Office；可选本地 Rust Companion 提供 IPython 内核。",
   "minimum_chrome_version": "120",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAzGDR1BNyMUUSTOeM3raYXJksIpJ68o1ztVHUHiyO0wAsEuefsARUlbJnkopCL7zIWUvot/884+Fn37Dz5SCJuEqE2ExJXdEHrM9WsD9T3RskJGI39jKge8w4nvLPm4L3mQNvU/uOQyLc2rUdsW+ndC63jvxNPM/6v4gilOPLtJZXDezT6bPxKlf0WUTEJN/hW9D3pOU1oE7wICur4M8gMSZdZJkLwdrlh1ZFUSmcW5Nri5Vnb69tzNr0dDllaFI8Bmcn3zPrWvqcYria5xRpd+2M2cpJF1GE+WmDmTyiidrjWpnziQWukXPxiKMm2L2VnhsiFMoDk27fUq8fLP/mtwIDAQAB",

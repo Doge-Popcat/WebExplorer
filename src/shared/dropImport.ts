@@ -86,3 +86,125 @@ export async function consumePendingDropImport(
   await chrome.storage.session.remove(key).catch(() => undefined);
   return { meta, handle };
 }
+
+export interface DropImportFile {
+  path: string;
+  file: Blob;
+}
+
+export interface DropImportPayload {
+  files: DropImportFile[];
+  directories: string[];
+  totalBytes: number;
+}
+
+/** Validate an incoming copy before touching OPFS; shared by receiver and in-app imports. */
+export function validateDropImportPayload(rawFiles: unknown, rawDirectories: unknown): DropImportPayload {
+  if (!Array.isArray(rawFiles)) throw new Error('拖放数据缺少文件列表');
+  if (rawFiles.length > MAX_DROP_IMPORT_FILES) {
+    throw new Error(`文件过多（${rawFiles.length} 个）；一次最多导入 ${MAX_DROP_IMPORT_FILES} 个文件`);
+  }
+  const files: DropImportFile[] = [];
+  const seen = new Set<string>();
+  let totalBytes = 0;
+  for (const raw of rawFiles) {
+    const item = raw as { path?: unknown; file?: unknown };
+    const path = normalizeDropImportPath(item?.path);
+    const file = item?.file as Blob | undefined;
+    if (!file || typeof file.size !== 'number' || typeof file.arrayBuffer !== 'function') {
+      throw new Error(`“${path}”不是可读取的文件`);
+    }
+    if (!Number.isFinite(file.size) || file.size < 0) throw new Error(`“${path}”的大小无效`);
+    if (seen.has(path)) throw new Error(`拖放数据包含重复路径“${path}”`);
+    seen.add(path);
+    totalBytes += file.size;
+    if (totalBytes > MAX_DROP_IMPORT_BYTES) {
+      throw new Error(`拖放内容过大；一次最多导入 ${Math.round(MAX_DROP_IMPORT_BYTES / 1024 / 1024)} MB`);
+    }
+    files.push({ path, file });
+  }
+  const directories: string[] = [];
+  const listed = rawDirectories === undefined ? [] : rawDirectories;
+  if (!Array.isArray(listed)) throw new Error('拖放数据中的文件夹列表无效');
+  if (listed.length > MAX_DROP_IMPORT_DIRECTORIES) throw new Error('拖放内容中的文件夹数量过多');
+  for (const raw of listed) {
+    const path = normalizeDropImportPath(raw);
+    if (seen.has(path)) throw new Error(`路径“${path}”同时被当作文件和文件夹`);
+    seen.add(path);
+    directories.push(path);
+  }
+  // A file cannot also be an ancestor directory of another entry.
+  const filePaths = new Set(files.map((item) => item.path));
+  for (const path of seen) {
+    const parts = path.split('/');
+    for (let index = 1; index < parts.length; index += 1) {
+      if (filePaths.has(parts.slice(0, index).join('/'))) {
+        throw new Error(`拖放数据中的路径冲突：“${path}”`);
+      }
+    }
+  }
+  return { files, directories, totalBytes };
+}
+
+async function importDirectoryAt(
+  root: FileSystemDirectoryHandle,
+  path: string,
+  create: boolean,
+): Promise<FileSystemDirectoryHandle> {
+  let current = root;
+  for (const part of path.split('/').filter(Boolean)) {
+    current = await current.getDirectoryHandle(part, { create });
+  }
+  return current;
+}
+
+/**
+ * Write files/directories into a fresh OPFS import directory. On any error the
+ * partial UUID directory is removed. The caller is responsible for storing the
+ * returned metadata and opening/navigating the app.
+ */
+export async function writeDropImportDirectory(
+  id: string,
+  incoming: DropImportPayload,
+  displayName: string,
+  autoOpenFile: string | null,
+  onProgress?: (done: number, total: number, path: string) => void,
+): Promise<PendingDropImport> {
+  const dir = await createDropImportDirectory(id);
+  try {
+    const dirs = [...incoming.directories].sort((a, b) => a.split('/').length - b.split('/').length);
+    for (const path of dirs) await importDirectoryAt(dir, path, true);
+    let done = 0;
+    for (const { path, file } of incoming.files) {
+      done += 1;
+      onProgress?.(done, incoming.files.length, path);
+      const parts = path.split('/');
+      const name = parts.pop() as string;
+      const parent = await importDirectoryAt(dir, parts.join('/'), true);
+      const handle = await parent.getFileHandle(name, { create: true });
+      const writable = await handle.createWritable();
+      try {
+        await writable.write(file);
+        await writable.close();
+      } catch (reason) {
+        try {
+          await writable.abort();
+        } catch {
+          // Ignore abort errors; the original error is more useful.
+        }
+        throw reason;
+      }
+    }
+    return {
+      id,
+      name: sanitizeDropImportName(displayName),
+      importedAt: Date.now(),
+      fileCount: incoming.files.length,
+      autoOpenFile: autoOpenFile && incoming.files.some((item) => item.path === autoOpenFile) ? autoOpenFile : null,
+      totalBytes: incoming.totalBytes,
+    };
+  } catch (reason) {
+    await removeDropImportDirectory(id);
+    throw reason;
+  }
+}

@@ -32,8 +32,16 @@ import {
   saveSettings,
   type Settings,
 } from '../shared/settings';
-import { requestDropHostAccess, revokeDropHostAccess, syncDropScripts } from '../shared/dropAccess';
-import { consumePendingDropImport } from '../shared/dropImport';
+import { hasDropHostAccess, revokeDropHostAccess, syncDropScripts } from '../shared/dropAccess';
+import {
+  consumePendingDropImport,
+  pendingDropImportKey,
+  removeDropImportDirectory,
+  storePendingDropImport,
+  validateDropImportPayload,
+  writeDropImportDirectory,
+} from '../shared/dropImport';
+import { collectDropFromHandles, copyDropHandlesIntoDirectory } from './workspace/dropHandles';
 import {
   classifyFile,
   canToggleMode,
@@ -104,6 +112,7 @@ const DEMO_MARKER = '.folio-demo-version';
 const TOAST_MS = 4300;
 
 type DirectoryOpening = 'show-picker' | 'drop' | 'recent' | 'demo';
+type DropZone = 'replace' | 'newTab' | 'import' | 'folder';
 
 function useSystemDark(): boolean {
   const [dark, setDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches);
@@ -147,6 +156,8 @@ export default function App() {
   const [prompt, setPrompt] = useState<PromptDialogState | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
+  const [hoverDropZone, setHoverDropZone] = useState<DropZone | null>(null);
+  const [explorerDir, setExplorerDir] = useState('');
   const [settingsReady, setSettingsReady] = useState(false);
   const [explorerMode, setExplorerMode] = useState(true);
   const [fsRevision, setFsRevision] = useState(0);
@@ -159,7 +170,8 @@ export default function App() {
   const savingRef = useRef<Set<string>>(new Set());
   const toastCounter = useRef(0);
   const bootRef = useRef(false);
-  const dropHandlerRef = useRef<((event: DragEvent) => void) | null>(null);
+  const dropHandlerRef = useRef<((event: DragEvent, zone: DropZone) => void) | null>(null);
+  const explorerDirRef = useRef('');
 
   const resolvedTheme: 'light' | 'dark' = settings.theme === 'system' ? (systemDark ? 'dark' : 'light') : settings.theme;
   const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? null;
@@ -185,6 +197,11 @@ export default function App() {
       () => setToasts((current) => current.filter((toast) => toast.id !== id)),
       tone === 'error' ? 7000 : TOAST_MS,
     );
+  }, []);
+
+  const setExplorerDirValue = useCallback((path: string) => {
+    explorerDirRef.current = path;
+    setExplorerDir(path);
   }, []);
 
   function setWorkspaceValue(next: WorkspaceState | null): void {
@@ -267,6 +284,8 @@ export default function App() {
     setClipboard(null);
     setContextMenu(null);
     setExplorerMode(true);
+    explorerDirRef.current = '';
+    setExplorerDir('');
     try {
       const entries = await entriesFor(next, '');
       if (workspaceRef.current?.id !== next.id) return;
@@ -405,38 +424,66 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, []);
 
-  // Global drag-and-drop: folders become workspaces through File System Access.
+  // Global drag-and-drop. In full Explorer the visual zones decide whether the
+  // drop replaces the workspace, opens a new-tab copy, or copies into the
+  // current folder. Outside Explorer the legacy folder drop remains unchanged.
   useEffect(() => {
     let depth = 0;
     const hasFiles = (event: DragEvent): boolean =>
       Array.from(event.dataTransfer?.types ?? []).includes('Files');
+    const zoneAt = (event: DragEvent): DropZone | null => {
+      const zones = document.querySelectorAll<HTMLElement>('[data-drop-zone]');
+      for (const zoneEl of Array.from(zones)) {
+        const rect = zoneEl.getBoundingClientRect();
+        if (
+          event.clientX >= rect.left &&
+          event.clientX <= rect.right &&
+          event.clientY >= rect.top &&
+          event.clientY <= rect.bottom
+        ) {
+          return (zoneEl.dataset.dropZone as DropZone | undefined) ?? null;
+        }
+      }
+      return null;
+    };
     const onEnter = (event: DragEvent): void => {
       if (!hasFiles(event)) return;
       event.preventDefault();
       depth += 1;
       setDragOver(true);
+      const zone = zoneAt(event);
+      setHoverDropZone((current) => (current === zone ? current : zone));
     };
     const onOver = (event: DragEvent): void => {
       if (!hasFiles(event)) return;
       event.preventDefault();
       if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+      const zone = zoneAt(event);
+      setHoverDropZone((current) => (current === zone ? current : zone));
     };
     const onLeave = (event: DragEvent): void => {
       if (!hasFiles(event)) return;
       depth = Math.max(0, depth - 1);
-      if (depth === 0) setDragOver(false);
+      if (depth === 0) {
+        setDragOver(false);
+        setHoverDropZone(null);
+      }
     };
     const onDrop = (event: DragEvent): void => {
       if (!hasFiles(event)) return;
       event.preventDefault();
       event.stopPropagation();
       depth = 0;
+      const hasZones = document.querySelector('[data-drop-zone]') !== null;
+      const zone = zoneAt(event) ?? (hasZones ? 'newTab' : 'folder');
       setDragOver(false);
-      dropHandlerRef.current?.(event);
+      setHoverDropZone(null);
+      dropHandlerRef.current?.(event, zone);
     };
     const reset = (): void => {
       depth = 0;
       setDragOver(false);
+      setHoverDropZone(null);
     };
     window.addEventListener('dragenter', onEnter);
     window.addEventListener('dragover', onOver);
@@ -1198,7 +1245,64 @@ export default function App() {
     setContextMenu({ x: event.clientX, y: event.clientY, items });
   }
 
-  async function handleDrop(event: DragEvent): Promise<void> {
+  async function importDropIntoNewTab(handles: FileSystemHandle[]): Promise<void> {
+    setBusy('正在准备新标签页拖放副本…');
+    let id: string | null = null;
+    try {
+      const collected = await collectDropFromHandles(handles);
+      const incoming = validateDropImportPayload(collected.files, collected.directories);
+      id = crypto.randomUUID();
+      const meta = await writeDropImportDirectory(
+        id,
+        incoming,
+        collected.name,
+        collected.autoOpenFile,
+        (done, total, path) => setBusy(`正在复制新标签页副本（${done}/${total}）：“${path}”…`),
+      );
+      await storePendingDropImport(meta);
+      await chrome.tabs.create({
+        url: `${chrome.runtime.getURL('app.html')}?dropImport=${encodeURIComponent(id)}`,
+        active: true,
+      });
+      id = null;
+      notify('已在新标签页打开拖放副本；原文件不会被修改。', 'success');
+    } catch (reason) {
+      if (id) {
+        await chrome.storage.session.remove(pendingDropImportKey(id)).catch(() => undefined);
+        await removeDropImportDirectory(id);
+      }
+      notify(`无法打开新标签页副本：${describeFsError(reason)}`, 'error');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function importDropIntoCurrentDirectory(handles: FileSystemHandle[]): Promise<void> {
+    const target = workspaceRef.current;
+    if (!target) {
+      notify('请先打开一个工作区，再把文件拖到文件资源管理器。', 'error');
+      return;
+    }
+    const destinationPath = explorerDirRef.current;
+    setBusy(destinationPath ? `正在复制到 /${destinationPath}…` : '正在复制到工作区根目录…');
+    try {
+      const destDir = await getDirectoryAt(target.handle, destinationPath);
+      const summary = await copyDropHandlesIntoDirectory(handles, destDir);
+      if (workspaceRef.current?.id === target.id) await refreshWithPath(destinationPath);
+      notify(
+        `已复制 ${summary.copied} 项到${destinationPath ? ` /${destinationPath}` : '工作区根目录'}${
+          summary.renamed ? `；${summary.renamed} 项同名，已自动另存为副本` : ''
+        }`,
+        'success',
+      );
+    } catch (reason) {
+      notify(`复制到当前文件夹失败：${describeFsError(reason)}`, 'error');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handleDrop(event: DragEvent, zone: DropZone): Promise<void> {
     const items = Array.from(event.dataTransfer?.items ?? []);
     const pending: Array<Promise<FileSystemHandle | null>> = [];
     for (const item of items) {
@@ -1216,14 +1320,32 @@ export default function App() {
     try {
       handles = await Promise.all(pending);
     } catch (reason) {
-      notify(`无法读取拖入的文件夹：${describeFsError(reason)}`, 'error');
+      notify(`无法读取拖入的项目：${describeFsError(reason)}`, 'error');
       return;
     }
-    const directories = handles.filter(
-      (handle): handle is FileSystemDirectoryHandle => handle?.kind === 'directory',
+    const validHandles = handles.filter((handle): handle is FileSystemHandle => handle !== null);
+    if (validHandles.length === 0) {
+      notify('当前拖放没有提供可读取的文件或文件夹句柄。', 'error');
+      return;
+    }
+    if (zone === 'newTab') {
+      await importDropIntoNewTab(validHandles);
+      return;
+    }
+    if (zone === 'import') {
+      await importDropIntoCurrentDirectory(validHandles);
+      return;
+    }
+    const directories = validHandles.filter(
+      (handle): handle is FileSystemDirectoryHandle => handle.kind === 'directory',
     );
     if (directories.length === 0) {
-      notify('请拖入一个文件夹（不是单个文件）。要打开文件，请先打开它所在的文件夹。', 'info');
+      notify(
+        zone === 'replace'
+          ? '“覆盖工作区”需要拖入文件夹；单个文件可拖到“打开新标签页”或“文件资源管理器”区域。'
+          : '请拖入一个文件夹（不是单个文件）。要打开文件，请先打开它所在的文件夹，或把文件拖到其他拖放区域。',
+        'info',
+      );
       return;
     }
     if (directories.length > 1) notify('一次只能打开一个工作区，已使用第一个拖入的文件夹。', 'info');
@@ -1248,28 +1370,23 @@ export default function App() {
       setBusy(null);
     }
   }
-  dropHandlerRef.current = (event) => {
-    void handleDrop(event);
+  dropHandlerRef.current = (event, zone) => {
+    void handleDrop(event, zone);
   };
 
   async function saveSettingsFromDialog(next: Settings): Promise<Settings> {
-    if (next.browserFileDrop) {
-      // chrome.permissions.request requires the user gesture from the Save click.
-      const granted = await requestDropHostAccess();
-      if (!granted) {
-        throw new Error('需要授予“访问 http/https 网站”的权限，才能接管网页拖放。可以在保存时允许该权限，或保持此选项关闭。');
-      }
+    if (next.browserFileDrop && !(await hasDropHostAccess())) {
+      throw new Error(
+        '尚未授予“访问 http/https 网站”的权限。请先点击设置中的“授权访问网站…”按钮，在浏览器权限提示中点击“允许”，然后再点击“保存设置”。',
+      );
     }
     const saved = await saveSettings(next);
     setSettings(saved);
-    try {
-      const active = await syncDropScripts(saved.browserFileDrop, saved.browserFileDrop);
-      if (saved.browserFileDrop && !active) {
-        throw new Error('内容脚本未注册；请检查网站访问权限后再次保存设置');
-      }
-    } finally {
-      if (!saved.browserFileDrop) await revokeDropHostAccess();
+    const active = await syncDropScripts(saved.browserFileDrop, saved.browserFileDrop);
+    if (saved.browserFileDrop && !active) {
+      throw new Error('内容脚本未注册；请检查网站访问权限后再次保存设置');
     }
+    if (!saved.browserFileDrop) await revokeDropHostAccess();
     notify('设置已保存并立即生效', 'success');
     return saved;
   }
@@ -1377,6 +1494,7 @@ export default function App() {
               onDelete={(entries) => void deleteEntriesWithConfirm(entries)}
               onRefresh={() => void refreshTree()}
               onEntryContextMenu={(event, entry, openDirectory) => void openContext(entry, event, openDirectory)}
+              onDirectoryChange={setExplorerDirValue}
             />
           ) : (
             <>
@@ -1510,12 +1628,49 @@ export default function App() {
       </footer>
 
       {dragOver && (
-        <div className="drop-overlay">
-          <div className="drop-card">
-            <span className="drop-icon"><FolderDown size={46} /></span>
-            <strong>释放以打开文件夹</strong>
-            <span>文件只会在本机浏览器中处理，不会上传</span>
-          </div>
+        <div className={`drop-overlay ${workspace && showExplorer ? 'has-zones' : ''}`}>
+          {workspace && showExplorer ? (
+            <div className="drop-zone-grid">
+              <div
+                data-drop-zone="replace"
+                className={`drop-zone ${hoverDropZone === 'replace' ? 'is-hover' : ''}`}
+              >
+                <span className="drop-zone-icon"><FolderDown size={30} /></span>
+                <span className="drop-zone-kicker">Workspace</span>
+                <strong>覆盖工作区</strong>
+                <span className="drop-zone-desc">拖入文件夹：作为工作区打开并替换当前工作区</span>
+                <span className="drop-zone-note">直接编辑原文件夹 · 有未保存修改会先确认</span>
+              </div>
+              <div
+                data-drop-zone="newTab"
+                className={`drop-zone ${hoverDropZone === 'newTab' ? 'is-hover' : ''}`}
+              >
+                <span className="drop-zone-icon"><FolderPlus size={30} /></span>
+                <span className="drop-zone-kicker">New tab</span>
+                <strong>打开新标签页</strong>
+                <span className="drop-zone-desc">拖入文件或文件夹：复制为 OPFS 副本，在新的 Folio Desk 标签页打开</span>
+                <span className="drop-zone-note">副本 · 不会修改原文件</span>
+              </div>
+              <div
+                data-drop-zone="import"
+                className={`drop-zone ${hoverDropZone === 'import' ? 'is-hover' : ''}`}
+              >
+                <span className="drop-zone-icon"><FolderOpen size={30} /></span>
+                <span className="drop-zone-kicker">Explorer</span>
+                <strong>文件资源管理器</strong>
+                <span className="drop-zone-desc">
+                  复制到当前文件夹：{explorerDir ? `/${explorerDir}` : '工作区根目录'}
+                </span>
+                <span className="drop-zone-note">同名自动另存副本 · 不覆盖现有文件</span>
+              </div>
+            </div>
+          ) : (
+            <div className="drop-card">
+              <span className="drop-icon"><FolderDown size={46} /></span>
+              <strong>释放以打开文件夹</strong>
+              <span>文件只会在本机浏览器中处理，不会上传</span>
+            </div>
+          )}
         </div>
       )}
       {busy && (

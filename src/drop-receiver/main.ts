@@ -1,14 +1,10 @@
 import { formatBytes } from '../app/lib/path';
 import {
-  createDropImportDirectory,
-  MAX_DROP_IMPORT_BYTES,
-  MAX_DROP_IMPORT_DIRECTORIES,
-  MAX_DROP_IMPORT_FILES,
   normalizeDropImportPath,
-  removeDropImportDirectory,
   sanitizeDropImportName,
   storePendingDropImport,
-  type PendingDropImport,
+  validateDropImportPayload,
+  writeDropImportDirectory,
 } from '../shared/dropImport';
 
 const titleEl = document.getElementById('receiver-title') as HTMLElement;
@@ -37,118 +33,6 @@ function messageOf(reason: unknown): string {
 function readToken(): string | null {
   const token = new URLSearchParams(location.hash.slice(1)).get('token');
   return token && /^[0-9a-f-]{36}$/i.test(token) ? token : null;
-}
-
-interface IncomingFile {
-  path: string;
-  file: Blob;
-}
-
-function validateFiles(rawFiles: unknown, rawDirectories: unknown): {
-  files: IncomingFile[];
-  directories: string[];
-  totalBytes: number;
-} {
-  if (!Array.isArray(rawFiles)) throw new Error('拖放数据缺少文件列表');
-  if (rawFiles.length > MAX_DROP_IMPORT_FILES) {
-    throw new Error(`文件过多（${rawFiles.length} 个）；一次最多导入 ${MAX_DROP_IMPORT_FILES} 个文件`);
-  }
-  const files: IncomingFile[] = [];
-  const seen = new Set<string>();
-  let totalBytes = 0;
-  for (const raw of rawFiles) {
-    const item = raw as { path?: unknown; file?: unknown };
-    const path = normalizeDropImportPath(item?.path);
-    const file = item?.file as Blob | undefined;
-    if (!file || typeof file.size !== 'number' || typeof file.arrayBuffer !== 'function') {
-      throw new Error(`“${path}”不是可读取的文件`);
-    }
-    if (!Number.isFinite(file.size) || file.size < 0) throw new Error(`“${path}”的大小无效`);
-    if (seen.has(path)) throw new Error(`拖放数据包含重复路径“${path}”`);
-    seen.add(path);
-    totalBytes += file.size;
-    if (totalBytes > MAX_DROP_IMPORT_BYTES) {
-      throw new Error(`拖放内容过大；一次最多导入 ${formatBytes(MAX_DROP_IMPORT_BYTES)}`);
-    }
-    files.push({ path, file });
-  }
-  const directories: string[] = [];
-  const listed = rawDirectories === undefined ? [] : rawDirectories;
-  if (!Array.isArray(listed)) throw new Error('拖放数据中的文件夹列表无效');
-  if (listed.length > MAX_DROP_IMPORT_DIRECTORIES) throw new Error('拖放内容中的文件夹数量过多');
-  for (const raw of listed) {
-    const path = normalizeDropImportPath(raw);
-    if (seen.has(path)) throw new Error(`路径“${path}”同时被当作文件和文件夹`);
-    seen.add(path);
-    directories.push(path);
-  }
-  // A file cannot also be an ancestor directory of another entry.
-  const filePaths = new Set(files.map((item) => item.path));
-  for (const path of seen) {
-    const parts = path.split('/');
-    for (let index = 1; index < parts.length; index += 1) {
-      if (filePaths.has(parts.slice(0, index).join('/'))) {
-        throw new Error(`拖放数据中的路径冲突：“${path}”`);
-      }
-    }
-  }
-  return { files, directories, totalBytes };
-}
-
-async function directoryAt(root: FileSystemDirectoryHandle, path: string, create: boolean): Promise<FileSystemDirectoryHandle> {
-  let current = root;
-  for (const part of path.split('/').filter(Boolean)) {
-    current = await current.getDirectoryHandle(part, { create });
-  }
-  return current;
-}
-
-async function writeDropImport(
-  incoming: { files: IncomingFile[]; directories: string[]; totalBytes: number },
-  displayName: string,
-  autoOpenFile: string | null,
-): Promise<void> {
-  const id = crypto.randomUUID();
-  const dir = await createDropImportDirectory(id);
-  try {
-    const dirs = [...incoming.directories].sort((a, b) => a.split('/').length - b.split('/').length);
-    for (const path of dirs) await directoryAt(dir, path, true);
-    let done = 0;
-    for (const { path, file } of incoming.files) {
-      done += 1;
-      setProgress(`正在复制文件（${done}/${incoming.files.length}）…`, `正在写入副本“${path}”，请不要关闭此标签页。`);
-      const parts = path.split('/');
-      const name = parts.pop() as string;
-      const parent = await directoryAt(dir, parts.join('/'), true);
-      const handle = await parent.getFileHandle(name, { create: true });
-      const writable = await handle.createWritable();
-      try {
-        await writable.write(file);
-        await writable.close();
-      } catch (reason) {
-        try {
-          await writable.abort();
-        } catch {
-          // Ignore abort errors; the original error is more useful.
-        }
-        throw reason;
-      }
-    }
-    const meta: PendingDropImport = {
-      id,
-      name: displayName,
-      importedAt: Date.now(),
-      fileCount: incoming.files.length,
-      autoOpenFile: autoOpenFile && incoming.files.some((item) => item.path === autoOpenFile) ? autoOpenFile : null,
-      totalBytes: incoming.totalBytes,
-    };
-    await storePendingDropImport(meta);
-    setProgress('导入完成，正在打开 Folio Desk…', `已创建 ${incoming.files.length} 个文件的 OPFS 副本，原文件未被修改。`);
-    location.replace(`${chrome.runtime.getURL('app.html')}?dropImport=${encodeURIComponent(id)}`);
-  } catch (reason) {
-    await removeDropImportDirectory(id);
-    throw reason;
-  }
 }
 
 function main(): void {
@@ -193,11 +77,21 @@ function main(): void {
     window.clearTimeout(timeout);
     void (async () => {
       try {
-        const incoming = validateFiles(data.files, data.directories);
+        const incoming = validateDropImportPayload(data.files, data.directories);
         const displayName = sanitizeDropImportName(data.name);
         setProgress('正在导入拖放副本…', `共 ${incoming.files.length} 个文件，${formatBytes(incoming.totalBytes)}。不会修改原文件。`);
         const autoOpen = typeof data.autoOpenFile === 'string' ? normalizeDropImportPath(data.autoOpenFile) : null;
-        await writeDropImport(incoming, displayName, autoOpen);
+        const id = crypto.randomUUID();
+        const meta = await writeDropImportDirectory(
+          id,
+          incoming,
+          displayName,
+          autoOpen,
+          (done, total, path) => setProgress(`正在复制文件（${done}/${total}）…`, `正在写入副本“${path}”，请不要关闭此标签页。`),
+        );
+        await storePendingDropImport(meta);
+        setProgress('导入完成，正在打开 Folio Desk…', `已创建 ${incoming.files.length} 个文件的 OPFS 副本，原文件未被修改。`);
+        location.replace(`${chrome.runtime.getURL('app.html')}?dropImport=${encodeURIComponent(id)}`);
       } catch (reason) {
         showError('导入失败', `${messageOf(reason)}。原文件未被修改；请关闭此标签页后重试。`);
       }

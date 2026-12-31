@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import {
   Code2,
   Cpu,
@@ -20,6 +20,7 @@ import {
   type Accent,
   type Settings,
 } from '../../shared/settings';
+import { hasDropHostAccess, requestDropHostAccess, revokeDropHostAccess } from '../../shared/dropAccess';
 import Modal from '../components/Modal';
 
 interface Props {
@@ -105,6 +106,9 @@ export default function SettingsDialog({ settings, onClose, onSave }: Props) {
   const [section, setSection] = useState<SectionId>('startup');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [dropAccessGranted, setDropAccessGranted] = useState<boolean | null>(null);
+  const [dropAccessRequesting, setDropAccessRequesting] = useState(false);
+  const [dropAccessMessage, setDropAccessMessage] = useState('');
   const inputId = useId();
   const dirty = JSON.stringify(draft) !== JSON.stringify(settings);
   const changedCount = (Object.keys(DEFAULT_SETTINGS) as Array<keyof Settings>).filter(
@@ -114,6 +118,48 @@ export default function SettingsDialog({ settings, onClose, onSave }: Props) {
   function update<K extends keyof Settings>(key: K, value: Settings[K]): void {
     setDraft((current) => ({ ...current, [key]: value }));
     setError('');
+  }
+
+  useEffect(() => {
+    let alive = true;
+    void hasDropHostAccess().then((granted) => {
+      if (alive) setDropAccessGranted(granted);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  async function authorizeDropAccess(): Promise<void> {
+    if (dropAccessRequesting) return;
+    setDropAccessRequesting(true);
+    setDropAccessMessage('请查看 Edge 弹出的权限提示（通常在地址栏下方/工具栏附近），并点击“允许”。');
+    try {
+      const granted = await requestDropHostAccess(30_000);
+      setDropAccessGranted(granted);
+      if (granted) {
+        setError('');
+        setDropAccessMessage('已授权。现在点击“保存设置”即可启用网页拖放。');
+      } else {
+        setDropAccessMessage('未收到授权。请在 Edge 的权限提示中点击“允许”；若看不到提示，请检查浏览器界面后重试。');
+      }
+    } finally {
+      setDropAccessRequesting(false);
+    }
+  }
+
+  async function closeDialog(): Promise<void> {
+    if (busy || dropAccessRequesting) return;
+    // Granting permission before Save is only a prerequisite. If the user
+    // cancels (original setting still off), do not leave broad host access on.
+    if (!settings.browserFileDrop) {
+      try {
+        if (await hasDropHostAccess()) await revokeDropHostAccess();
+      } catch {
+        // Closing must still succeed even if the browser refuses revocation.
+      }
+    }
+    onClose();
   }
 
   async function save(): Promise<void> {
@@ -134,17 +180,17 @@ export default function SettingsDialog({ settings, onClose, onSave }: Props) {
       title="设置"
       size="lg"
       onClose={() => {
-        if (!busy) onClose();
+        void closeDialog();
       }}
-      busy={busy}
+      busy={busy || dropAccessRequesting}
       footer={
         <div className="settings-footer">
           <span className="settings-draft-state">
             {dirty ? `草稿有 ${changedCount} 项修改，尚未保存` : '当前未修改任何设置'}
           </span>
           <div className="settings-footer-actions">
-            <button className="btn btn-ghost" onClick={onClose} disabled={busy}>取消</button>
-            <button className="btn btn-primary" onClick={() => void save()} disabled={busy}>
+            <button className="btn btn-ghost" onClick={() => void closeDialog()} disabled={busy || dropAccessRequesting}>取消</button>
+            <button className="btn btn-primary" onClick={() => void save()} disabled={busy || dropAccessRequesting}>
               <Save size={15} /> {busy ? '正在保存…' : '保存设置'}
             </button>
           </div>
@@ -333,11 +379,39 @@ export default function SettingsDialog({ settings, onClose, onSave }: Props) {
             <div className="settings-section">
               <h3><ShieldCheck size={17} /> 安全与交互</h3>
               <Toggle
-                label="在网页上拖入文件时用 Folio Desk 打开副本"
-                description="开启后，把文件或文件夹拖到任意 http/https 网页并松开，会由 Folio Desk 接管并打开新标签页中的 OPFS 副本，代替浏览器默认打开/导航行为。原文件不会被修改；保存设置时需要授予访问这些网站的权限。按住 Shift 可临时交给网页默认处理；浏览器内部页面、PDF 阅读器、file:// 与 iframe 内的拖放不在接管范围。"
+                label="在网页上拖入文件时用 Folio Desk 打开副本（推荐）"
+                description="推荐经常把文件从系统资源管理器拖进浏览器查看时开启。把文件或文件夹拖到任意 http/https 网页并松开，会由 Folio Desk 接管并打开新标签页中的 OPFS 副本，代替浏览器默认打开/导航行为。原文件不会被修改。按住 Shift 可临时交给网页默认处理；浏览器内部页面、PDF 阅读器、file:// 与 iframe 内的拖放不在接管范围。"
                 checked={draft.browserFileDrop}
-                onChange={(value) => update('browserFileDrop', value)}
+                onChange={(value) => {
+                  update('browserFileDrop', value);
+                  setDropAccessMessage('');
+                }}
+                disabled={busy || dropAccessRequesting}
               />
+              {draft.browserFileDrop && (
+                <div className="setting-row drop-permission-row">
+                  <div>
+                    <div className="setting-label">网站访问权限</div>
+                    <div className="setting-desc">
+                      {dropAccessGranted === null && '正在检查当前授权…'}
+                      {dropAccessGranted === true && '已授权访问 http/https 网站。保存设置后立即生效，已打开的网页也会被注入接管脚本。'}
+                      {dropAccessGranted === false && '尚未授权。请先点击右侧按钮，在 Edge 弹出的提示中点击“允许”，再点击“保存设置”。'}
+                      {dropAccessMessage && <span className="drop-permission-message">{dropAccessMessage}</span>}
+                    </div>
+                  </div>
+                  {dropAccessGranted === false && (
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      onClick={() => void authorizeDropAccess()}
+                      disabled={busy || dropAccessRequesting}
+                    >
+                      {dropAccessRequesting ? '等待浏览器确认…' : '授权访问网站…'}
+                    </button>
+                  )}
+                  {dropAccessGranted === true && <span className="drop-permission-badge">已授权</span>}
+                </div>
+              )}
               <div className="settings-tip">
                 <strong>拖放副本：</strong>导入的内容会复制到浏览器私有的 OPFS 工作区，标题栏显示“拖放副本”。对副本的重命名、修改和保存不会写回原文件，不同次导入也互不覆盖，避免和原工作区或其他标签页争用同一文件。
               </div>

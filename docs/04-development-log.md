@@ -289,3 +289,25 @@ release/folio-desk-0.2.0.zip (+ .sha256)
 
 ### 文档
 - 新增 `docs/15-v0.3.0-browser-drop-import.md`；更新 README、docs/01、02、04、06。
+
+## 2026-12-31 晚 v0.3.1（修复设置保存卡住 + Explorer 三区域拖放）
+
+### 用户反馈/根因
+- v0.3.0 开启网页拖放后点“保存设置”卡住：`saveSettingsFromDialog` 直接 await `chrome.permissions.request`；浏览器的原生可选权限确认若未注意/点击，Promise pending，`busy` 无限为 true，按钮停在“正在保存…”。无头测试当时用预授权副本绕过了这条真实路径。
+- 用户建议保留并让全局拖放可调，并在插件自己的 Explorer 拖入文件/文件夹时区分“覆盖工作区 / 打开新标签页 / 文件资源管理器”。
+
+### 实施
+- 授权 UX：保存不再调用 `chrome.permissions.request`，只调用 `hasDropHostAccess()` 快速检查；未授权则立即抛错且设置不保存。SettingsDialog“安全与交互”增加权限状态行/“授权访问网站…”按钮（唯一触发原生权限提示的用户手势）；`requestDropHostAccess(30_000)` 用 `Promise.race` 超时避免永久等待；取消/关闭且原设置关闭时 revoke 误授权；标签加“（推荐）”。默认关闭不变。
+- Explorer 三栏拖放：`DropZone` 坐标命中/悬停高亮；`dragenter` 也设置 hover。`覆盖工作区` 仅接受文件夹并沿用 handle→adopt local 流程（含未保存确认）；`打开新标签页` 从 handles 递归收集 → 共享 OPFS 写入 → `chrome.tabs.create` 新标签接管；`文件资源管理器` 复制到 Explorer 当前目录（`ExplorerView.onDirectoryChange` → `explorerDirRef`），同名自动 `name - 副本` 不覆盖，`resolve` 阻止目录自复制，失败清理新顶层项。其余布局维持旧单区覆盖层。
+- 重构：`src/shared/dropImport.ts` 增加 `validateDropImportPayload`/`writeDropImportDirectory`；`src/app/workspace/dropHandles.ts` 新增 `collectDropFromHandles` 与 `copyDropHandlesIntoDirectory`；receiver 改用共享写入；App 新增 `importDropIntoNewTab`/`importDropIntoCurrentDirectory`。
+- 版本 0.3.1（package/lock/manifest）；Companion 0.2.1 未改；旧 0.3.0 zip 打包后删除，新包 `release/folio-desk-0.3.1.zip`。
+
+### 验证
+- Vitest **56 passed / 7 files**；Rust 8 passed 未改。
+- Playwright full E2E **11 passed（约 1.2 分钟，17322 测试 Companion）**。新增 `tests/e2e/app-drop-zones.spec.ts`：
+  1. 全屏 Explorer 拖入文件出现三栏/文案/hover；覆盖区单文件被拒绝且不切工作区；import 区复制到根目录并能在查看器读回内容；同名第二次自动 `- 副本`；进入 docs 后 zone 文案 `/docs` 并复制进 docs；newTab 区单文件打开新标签副本且原标签仍在 docs；文件夹进入新标签页区保留 nested 结构。
+  2. 生产 manifest 无预授权：开启开关出现“授权访问网站…”按钮；直接保存 2.6s 内出现“尚未授予…”错误，按钮恢复可操作，设置未写入、无注册脚本、权限未授予；取消后权限仍未授予。原 9 场景回归通过。
+- 真实 Edge 原生权限提示无法无头点击；该按钮使用标准 permissions.request，30 秒超时与清晰提示已实现，需用户在真实浏览器点允许。
+
+### 文档
+- 新增 `docs/16-v0.3.1-drop-settings-and-zones.md`；更新 README、docs/01、02、03、04、06。

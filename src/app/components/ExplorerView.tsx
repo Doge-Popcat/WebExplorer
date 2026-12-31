@@ -58,6 +58,7 @@ interface Props {
   onDelete: (entries: TreeEntry[]) => void;
   onRefresh: () => void;
   onEntryContextMenu: (event: ReactMouseEvent, entry: TreeEntry, openDirectory: () => void) => void;
+  onDirectoryChange?: (path: string) => void;
 }
 
 function compareRows(a: Row, b: Row, key: SortKey, dir: SortDir): number {
@@ -111,6 +112,7 @@ export default function ExplorerView({
   onDelete,
   onRefresh,
   onEntryContextMenu,
+  onDirectoryChange,
 }: Props) {
   const [currentDir, setCurrentDir] = useState('');
   const [rows, setRows] = useState<Row[]>([]);
@@ -125,6 +127,10 @@ export default function ExplorerView({
   const [history, setHistory] = useState<string[]>(['']);
   const [historyIndex, setHistoryIndex] = useState(0);
   const [refreshToken, setRefreshToken] = useState(0);
+
+  useEffect(() => {
+    onDirectoryChange?.(currentDir);
+  }, [currentDir, onDirectoryChange]);
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {

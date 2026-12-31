@@ -396,3 +396,25 @@ ${{A}_{i}}\bigcap {{A}_{j}}=\varnothing, i\ne j ,\underset{i=1}{\overset{n}{\mat
 
 - `git fsck --full` 无错误；工作树唯一短暂未跟踪项是 Vim `.main.rs.swp`，随后消失，未进 git/zip；没有任何已跟踪文件被损坏。
 - v0.2.7 发布包哈希与 `.sha256` 一致（删除前已核对）；52 个原单元测试通过；Companion 0.2.1 health 返回 `ok:true, kernelRunning:true`，用户进程未重启/未杀死；E2E 使用隔离的 17322 实例。
+
+## 15. v0.3.1 设置保存不卡住 + Explorer 三区域拖放（2026-12-31，第十版）
+
+### 15.1 用户反馈与修复
+
+- **保存设置卡住**：v0.3.0 在保存回调中直接 await `chrome.permissions.request`，等待浏览器原生可选权限提示；未点击提示时 Promise pending、设置弹窗 `busy` 永远 true。v0.3.1 把授权改为设置内显式的 **“授权访问网站…”** 按钮；`saveSettingsFromDialog` 仅快速 `hasDropHostAccess()` 检查，未授权立即报错、弹窗恢复可操作且不保存。授权按钮有状态行、等待确认文案、30 秒 `Promise.race` 超时（超时后返回可重试）；取消/关闭且原设置仍关闭时收回试授权。
+- **全局拖放**仍推荐并保留为可修改开关（标签加“（推荐）”），默认关闭与副本/权限语义不变。
+- **全屏 Explorer 三区域**：拖入文件/文件夹时显示“覆盖工作区 / 打开新标签页 / 文件资源管理器”三栏，按指针坐标高亮执行。覆盖区接受文件夹并复用原 local 工作区流程；新标签页区把 handles 递归读成清单，共享 OPFS 写入后 `chrome.tabs.create` 新标签导入副本；文件资源管理器区复制到 Explorer 当前目录（跟随 `/docs`），同名自动 `name - 副本` 不覆盖，禁止目录自复制，失败清理新顶层项。详见 [16-v0.3.1-drop-settings-and-zones.md](16-v0.3.1-drop-settings-and-zones.md)。
+
+### 15.2 自动化结果
+
+- Vitest **56 passed / 7 files**；Rust 8 passed 未改。
+- Playwright **11 passed（1.2m）**，Edge 159，17322 测试 Companion：
+  - 新 `app-drop-zones.spec.ts` 用例 1：三区域存在/文案/`is-hover`；单文件投覆盖区被拒绝且工作区不变；文件导入根目录后可从查看器读回内容；同名第二次自动 `- 副本`；Navigator 进入 docs 后 zone 文案 `/docs` 并导入成功；newTab 区单文件打开副本且原标签留在 docs；newTab 区文件夹进入导入 Explorer 并保留 `nested/inside.txt`。
+  - 新 `app-drop-zones.spec.ts` 用例 2（生产 manifest 无预授权）：开关开启出现“授权访问网站…”按钮；直接保存 2.6s 内显示“尚未授予…”错误，弹窗仍开且按钮恢复可点；storage settings 中 `browserFileDrop` 未变 true；无动态脚本；取消后 `chrome.permissions.contains` 为 false。
+  - 原 `browser-drop.spec.ts` 全局网页拖放（测试副本预授权）与 8 个原场景回归全过。
+- 未在无头中验证的项：真实 Edge 原生权限提示点击（无法点击）；已改用标准 `chrome.permissions.request`、30 秒超时与清晰文字，并保留快速保存检查。
+
+### 15.3 交付
+
+- 扩展版本 **0.3.1**（package/lock/manifest）；Companion 0.2.1 未改；旧 0.3.0 zip 及 sha 删除。
+- 新发布包 `release/folio-desk-0.3.1.zip`（6.35 MB，6,658,935 bytes），SHA-256 `21bb0811cdfb3bb471ccca980f7f89e8d5543c5833860ea7e7d86bc2a2ceb4d5`；`release/folio-desk-0.3.1.zip.sha256` 一致。

@@ -449,3 +449,30 @@ ${{A}_{i}}\bigcap {{A}_{j}}=\varnothing, i\ne j ,\underset{i=1}{\overset{n}{\mat
 - 扩展版本 **0.4.0**（package/lock/manifest）；Companion 0.2.1 未改；旧 0.3.1 zip/sha 删除。
 - 新发布包 `release/folio-desk-0.4.0.zip`（6.42 MB，6,734,942 bytes），SHA-256 `f5a2ad3a3cd660a21e7185297642800040014b81621961b96f7044802b4faeb2`；`release/folio-desk-0.4.0.zip.sha256` 一致。
 - 演示 `产品介绍.pptx` 由 python-pptx 添加第 4 张图片示例（私有测试脚本，未引入运行依赖），旧 3 页内容保留。
+
+## 17. v0.4.1 旧 bundle 误用修复 + 零复制文件索引（2026-12-31，第十二版）
+
+### 17.1 诊断证据
+
+- 用户仍反馈保存设置卡住、普通网页拖放不生效；附 Edge `edge://extensions/errors` 截图（@D:\WorkFiles\error.txt 为 0 字节空文件）。
+- 截图堆栈为 `extensions://.../assets/app-CzbrsCN6.js (preventDefault:9:17040)`；v0.4.0 构建入口 `app-CA3G9wSN.js`（v0.4.1 `app-Cidb5fO_.js`）。读取 Edge `Default/Secure Preferences` 的扩展条目：path=`D:\Answer\Programming\folio-desk\dist`、service worker registration `0.4.0`、active/granted permissions 已含静态 http/https。说明扩展本体已更新，但用户仍使用的 Folio 标签页运行旧 v0.3.x bundle，`chrome.runtime` context 已失效，产生 getURL/passive/unescaped HTML 旧错误，旧保存逻辑仍等不存在的 optional permission。
+- 旧错误页不会自动消失；需重新构建后重载扩展并自动刷新旧标签。
+
+### 17.2 代码修复/功能
+
+- `background.ts` `onInstalled` 无论 reason 都 reconcile + reload 已存在的 app tabs，无则 openOnBoot；`main.tsx` 每 2s/focus 检查 chrome.runtime.id/getURL 失效 reload；`drop-main.js` 顶部 runtime guard。
+- `highlight.ts` 高亮前 flatten children → textContent，消除 highlight.js unescaped HTML 警告；v0.4.0 原生 non-passive wheel 已消除 preventDefault passive 警告。警告探针：markdown-lab 打开后 warnings=[]。
+- 零复制：新增 `src/app/workspace/indexWorkspace.ts`（IDB `folio-desk-index-workspaces`；IndexDirectoryHandle 虚拟根）；`WorkspaceState.kind='index'`；newTab 单文件/多项目 → 存 handles → `app.html?indexWorkspace=uuid`；App boot adopt index → autoOpenFile；saveTab 检查/请求原文件 readwrite 权限后写回；toast“已保存到原文件”；pill/eyebrow 标明文件索引/原文件不复制。单个文件夹 newTab 仍原文件夹 local（v0.4.0）。
+- 保留显式副本：普通网页全局拖放（OPFS）、文件资源管理器 zone 导入当前目录。
+- 版本 0.4.1；旧 0.4.0 zip/sha 删除；新包 6,735,790 bytes。
+
+### 17.3 验证
+
+- Vitest **63 passed / 8 files**；Rust 8 passed 未改。
+- Playwright full E2E **13 passed（约 1.8 分钟）**，17322 测试 Companion；app-drop-zones 的 newTab 单文件断言 `.topbar-pill = 文件索引`、`.workspace-eyebrow` 含“原文件不复制”。
+- CUA/有头 index 写回：真实拖入 `原文件.txt` 至 newTab → 新标签 topbar 文件索引/侧栏 文件索引·原文件不复制 → 输入 INDEX-WRITE-CHECK + Ctrl+S → Edge 原生“保存更改”提示 → UIA Invoke 允许 → toast 已保存到原文件、dirty=0、磁盘原文件 `indexed original file\nINDEX-WRITE-CHECK`。未创建副本。
+- v0.4.0 的 CUA 文件夹原标签写回仍有效；控制台警告探针 warning/error=[]。
+
+### 17.4 交付
+
+- 发布包 `release/folio-desk-0.4.1.zip`（6.42 MB，6,735,790 bytes），SHA-256 `437aac88ec325158471de3a51d06d9236fb04b888ffad7184a675fca5fa272eb`；与随附 `.sha256` 一致。

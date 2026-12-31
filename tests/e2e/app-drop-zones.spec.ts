@@ -107,7 +107,8 @@ test('Explorer drop zones: replace workspace, open a new tab, or copy into the c
     const importedTab = await openedTab;
     await expect(importedTab.locator('.markdown-body')).toBeVisible({ timeout: 30_000 });
     await expect(importedTab.locator('.markdown-body h1')).toHaveText('应用内新标签测试');
-    await expect(importedTab.locator('.topbar-pill')).toHaveText('拖放副本');
+    await expect(importedTab.locator('.topbar-pill')).toHaveText('文件索引');
+    await expect(importedTab.locator('.workspace-eyebrow')).toContainText('原文件不复制');
     await expect(page.locator('.explorer-breadcrumb')).toContainText('docs');
 
     expect(errors.filter((entry) => !entry.includes('net::ERR_') && !entry.includes('Warning:'))).toEqual([]);

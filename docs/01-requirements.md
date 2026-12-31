@@ -7,6 +7,8 @@
 
 > **v0.4.0（2026-12-31 晚）**：网页拖放改为静态 `host_permissions` 并彻底移除运行时权限弹窗/授权按钮（保存约 73ms）；三栏拖放在打开文件后的编辑器布局也显示；单个文件夹拖到“打开新标签页”直接用原文件夹 `local` 工作区（可修改、直接写回磁盘）；Explorer 只列名称/类型且不预读文件；新增 data kind 的 CSV/TSV 表格、JSON 格式化与 YAML/TOML/XML 只读阅读模式；PPTX 默认页宽、25–400% 缩放/Ctrl+滚轮、常见图片渲染；图片 Ctrl+滚轮非 passive 缩放；脏文件标签/浏览器 beforeunload 双保护。详见 [v0.4.0 说明](17-v0.4.0-drop-static-permissions-readers.md)。
 
+> **v0.4.1（2026-12-31 夜）**：升级后旧 app 标签仍在运行旧 bundle（错误页堆栈 `app-CzbrsCN6.js`）会造成“v0.4.0 的保存仍卡住/拖放不生效”的假象；background `onInstalled` 无条件刷新已有 app 标签，main 增加 extension context 失效自动 reload，drop-main 增加 runtime guard，highlight.js 前 flatten 消除 unescaped HTML 警告。newTab 单个文件/多项目改为**零复制文件索引** `kind='index'`（IndexedDB 仅存 handles，虚拟根，按需读取；保存时请求写权限并写回原文件）；单个文件夹仍直接是原文件夹 `local`。详见 [v0.4.1 说明](18-v0.4.1-stale-page-index-workspace.md)。
+
 ## 1. 产品目标
 
 把“文件资源管理器 + 文本/代码编辑器 + Markdown/HTML 预览 + 图片/视频查看 + 基础 Office 编辑”放进一个 Chromium 浏览器扩展页面。所有文件处理都在本机浏览器内完成，不上传、不依赖固定端口的后台 HTTP 服务，不修改浏览器主页。

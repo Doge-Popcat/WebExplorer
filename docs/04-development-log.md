@@ -341,3 +341,24 @@ release/folio-desk-0.2.0.zip (+ .sha256)
 
 ### 文档
 - 新增 docs/17-v0.4.0-drop-static-permissions-readers.md；更新 README、docs/01、02、03、04、06；发布包 release/folio-desk-0.4.0.zip（旧 0.3.1 包删除）。
+
+## 2026-12-31 深夜 v0.4.1（旧 bundle 误用修复 + 零复制文件索引工作区）
+
+### 用户反馈与诊断
+- 仍报保存设置卡住、普通网页拖放不生效、浏览器无权限确认；打开文件时拖入文件夹无三栏；PPT 图片不渲染；附 Edge `edge://extensions/errors` 截图（@D:\WorkFiles\error.txt 实际为 0 字节，按截图处理）。
+- 截图堆栈 app-CzbrsCN6.js ≠ 当前 v0.4.0 dist 入口 app-CA3G9wSN.js；Edge Secure Preferences 显示扩展路径当前 dist、service worker 0.4.0、active host permissions 静态 http/https。结论：扩展主体已更新，但打开的 Folio Desk 标签页仍是旧 v0.3.x bundle，其失效 chrome.runtime 导致 getURL/passive preventDefault/highlight 警告，旧权限流程导致卡住；新页面并未执行。
+
+### 实施
+- 升级自愈：background `onInstalled` 无条件 reconcileDropScripts(true)+reloadExistingOnUpdate()，无旧 tab 才 openOnBoot；main.tsx 2s+focus 检查 chrome.runtime.id/getURL，失效 reload；drop-main 顶部 runtime guard。
+- 控制台：highlight.ts 在 highlightElement 前将已有 children flatten 为 textContent，清除 highlight.js unescaped HTML 警告；v0.4.0 已用非 passive wheel 修复 passive preventDefault；警告探针 markdown-lab 后 warnings=[]。
+- 零复制：新增 src/app/workspace/indexWorkspace.ts（IDB `folio-desk-index-workspaces`；IndexDirectoryHandle 虚拟根）；WorkspaceState.kind 增 `index`；newTab zone 单文件/多项目不再 OPFS copy，而是 save handles→chrome.tabs.create(app.html?indexWorkspace=id)；App boot 读取→adopt index→单文件自动 openFile；saveTab 对 handle 检查/请求 readwrite 权限后写回原文件，toast“已保存到原文件”；索引 UI pill/eyebrow；adopt 跳过 lastWorkspace；顶层新建/删除仅内存映射。
+- 保留：单 folder newTab 原文件夹 local（v0.4.0）；global 网页拖放副本；import zone 显式复制。移除 App 内旧 collect/write OPFS newTab copy imports；dropHandles 的 collect 仍未删除但 App 不用。
+- 版本 0.4.1（package/lock/manifest）；旧 0.4.0 zip 打包后删除；新 release/folio-desk-0.4.1.zip。
+
+### 验证
+- Vitest 63 passed / 8 files；Rust 8 passed 未改；Playwright 全量 13 passed（约 1.8 分钟，17322 Companion）；app-drop-zones newTab 单文件断言改“文件索引/原文件不复制”。
+- 有头 CUA 验证 index 工作区写回：拖入原文件.txt→新标签 topbar 文件索引/侧栏文件索引·原文件不复制；Ctrl+End 输入 INDEX-WRITE-CHECK、Ctrl+S→Edge 原生“保存更改”提示→CUA UIA Invoke→UI“已保存到原文件：原文件.txt”、dirty=0、磁盘原文件两行含 INDEX-WRITE-CHECK；未产生副本。
+- 警告探针：带代码块 Markdown 打开后 console warning/error=[]。
+
+### 文档
+- 新增 docs/18-v0.4.1-stale-page-index-workspace.md；更新 README、docs/01、02、03、04、06。

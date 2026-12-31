@@ -10,6 +10,7 @@
 (() => {
   'use strict';
 
+  if (typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.id) return;
   const RECEIVER_URL = chrome.runtime.getURL('drop-receiver.html');
   const APP_ORIGIN = new URL(RECEIVER_URL).origin;
   const MAX_FILES = 500;

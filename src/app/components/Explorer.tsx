@@ -137,7 +137,9 @@ export default function Explorer({
                   ? '内置示例 · OPFS'
                   : workspace.kind === 'import'
                     ? '拖放导入 · OPFS 副本'
-                    : '本机文件夹'
+                    : workspace.kind === 'index'
+                      ? '文件索引 · 原文件不复制'
+                      : '本机文件夹'
                 : '本地工作区'}
             </span>
             <span className="workspace-name">{workspace?.name ?? '选择工作区'}</span>

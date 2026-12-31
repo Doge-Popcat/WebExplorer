@@ -1,18 +1,18 @@
 # Folio Desk — 浏览器里的本地文件工作台
 
-> **WebExplorer / Folio Desk v0.4.0**。面向 Microsoft Edge 的 Manifest V3 扩展：拖入本机文件夹后，在独占全屏的资源管理器、代码/Markdown/PDF/Notebook 阅读器、数据/配置阅读器、图片/视频查看器与基础 Office 编辑器之间工作；开启设置后，**把文件/文件夹拖到任意普通 http/https 网页即可打开导入副本**；工作区打开时拖入显示**覆盖工作区 / 打开新标签页 / 文件资源管理器**三栏投放区（文件夹在新标签页直接打开原文件夹、可编辑保存）。本版还新增 CSV/JSON/YAML 阅读模式、PPTX 图片与自由缩放、图片 Ctrl+滚轮缩放、Explorer 轻量列表（只显示名称/类型）。文件处理在本机浏览器内完成；可选的本机 **Rust Companion** 在需要时提供真实 IPython 内核。
+> **WebExplorer / Folio Desk v0.4.1**。面向 Microsoft Edge 的 Manifest V3 扩展：拖入本机文件夹后，在独占全屏的资源管理器、代码/Markdown/PDF/Notebook 阅读器、数据/配置阅读器、图片/视频查看器与基础 Office 编辑器之间工作；开启设置后，**把文件/文件夹拖到任意普通 http/https 网页即可打开导入副本**；工作区打开时拖入显示**覆盖工作区 / 打开新标签页 / 文件资源管理器**三栏投放区。v0.4.1 的“打开新标签页”对单个文件夹打开**原文件夹** `local` 工作区，对文件/多项目建立**零复制文件索引**（打开时才读取原文件）；并修复升级后旧工作台页面继续跑旧 bundle 导致的“保存仍卡住/拖放不生效”。本版还包括 CSV/JSON/YAML 阅读模式、PPTX 图片与自由缩放、图片 Ctrl+滚轮缩放、Explorer 轻量列表（只显示名称/类型）。文件处理在本机浏览器内完成；可选的本机 **Rust Companion** 在需要时提供真实 IPython 内核。
 
-![Folio Desk 全屏文件资源管理器（v0.2.0 截图，功能沿用至 0.4.0）](docs/screenshots/v020-full-explorer.png)
+![Folio Desk 全屏文件资源管理器（v0.2.0 截图，功能沿用至 0.4.1）](docs/screenshots/v020-full-explorer.png)
 
 ## 立即使用
 
-1. **已经安装旧版本？** 不要直接用旧标签测试。打开 `edge://extensions` → 找到 Folio Desk → 点击**重新加载/刷新**；background 会尝试刷新已有工作台标签，若未自动刷新就关闭旧标签再点工具栏图标。确认顶栏/底部状态栏显示 **`v0.4.0`**。**0.2.2 至 0.4.0 只更新扩展**，Companion 保持 0.2.1，无需替换正在运行的 exe。如果仍是从 v0.2.0 升级，请先按 [0.2.1 hotfix](docs/08-v0.2.1-hotfix.md) 同时替换 `companion/folio-companion.exe` 与 `kernel_worker.py`（新 exe 约 376 KB，health 显示 `0.2.1`）。旧发布包已删除。**v0.4.0 改为静态声明 http/https 访问权限**：重新加载扩展时 Edge 会在扩展页显示网站访问范围警告，接受即可；之后不再出现运行时权限确认/卡住。网页拖放接管默认关闭，在“设置 → 安全与交互”开启开关后直接点“保存设置”即可。
+1. **已经安装旧版本？** 不要直接用旧标签测试。打开 `edge://extensions` → 找到 Folio Desk → 点击**重新加载/刷新**；v0.4.1 的 background 会在 install/update/reload 任何情况下主动 reload 已有工作台标签（旧 v0.4.0 页面不会自己刷新）。如果仍看到旧版，关闭旧 Folio 标签后点工具栏图标重开。确认顶栏/底部状态栏显示 **`v0.4.1`**。**0.2.2 至 0.4.1 只更新扩展**，Companion 保持 0.2.1，无需替换正在运行的 exe。如果仍是从 v0.2.0 升级，请先按 [0.2.1 hotfix](docs/08-v0.2.1-hotfix.md) 同时替换 `companion/folio-companion.exe` 与 `kernel_worker.py`（新 exe 约 376 KB，health 显示 `0.2.1`）。旧发布包已删除。**v0.4.0 起改为静态声明 http/https 访问权限**：重新加载扩展时 Edge 会在扩展页显示网站访问范围警告，接受即可；之后不再出现运行时权限确认/卡住。网页拖放接管默认关闭，在“设置 → 安全与交互”开启开关后直接点“保存设置”即可。
 2. 全新安装：`edge://extensions` → 开启 **开发人员模式** → **加载解压缩的扩展**，选择：
    - 已构建好的 [`dist/`](dist/)（当前本机工作区已有；若从 GitHub 克隆，先执行 `npm ci && npm run build` 生成）
-   - 或解压 [`release/folio-desk-0.4.0.zip`](release/folio-desk-0.4.0.zip)，加载其中的 `folio-desk/`；zip 同时包含可选的 `companion/` 与 README
+   - 或解压 [`release/folio-desk-0.4.1.zip`](release/folio-desk-0.4.1.zip)，加载其中的 `folio-desk/`；zip 同时包含可选的 `companion/` 与 README
 3. 首次加载会自动打开工作台。以后浏览器启动时也会自动打开（可在“设置 → 启动”中关闭）。工具栏的 Folio Desk 图标也可以随时打开/聚焦工作台。
 4. 在欢迎页点击 **打开本机文件夹**，或直接把文件夹拖进页面。选择/授权后进入**全屏资源管理器**：双击文件夹进入、双击文件打开；打开文件后才是带侧栏与标签页的编辑器布局，顶栏“资源管理器”可回到全屏 Explorer。
-5. **网页拖放导入（v0.4.0，可选）**：重新加载扩展并接受静态网站访问权限后，到“设置 → 安全与交互”开启“在网页上拖入文件时用 Folio Desk 打开副本（推荐）”，直接点“保存设置”（实测约 73 ms，不再弹任何权限窗口）。之后把文件/文件夹拖到任意普通 http/https 网页并松开：单个文件直接在新标签页打开查看器，单个文件夹打开全屏 Explorer，多个项目也在 Explorer 中；普通网页拖放得到的是 OPFS 副本，原文件不会被修改。**打开文件时**再把文件夹拖入 Folio Desk 窗口，也会显示三栏而非只能覆盖工作区：文件夹拖到“打开新标签页”可直接以原文件夹（`local`，可编辑）打开；见 [v0.4.0 更新说明](docs/17-v0.4.0-drop-static-permissions-readers.md)。按住 Shift/Alt 可临时绕过；浏览器内部页面、PDF 阅读器、`file://` 和 iframe 不在接管范围。
+5. **网页拖放导入（v0.4.1，可选）**：重新加载扩展并接受静态网站访问权限后，到“设置 → 安全与交互”开启“在网页上拖入文件时用 Folio Desk 打开副本（推荐）”，直接点“保存设置”（实测约 73 ms，不再弹任何权限窗口）。之后把文件/文件夹拖到任意普通 http/https 网页并松开：单个文件直接在新标签页打开查看器，单个文件夹打开全屏 Explorer，多个项目也在 Explorer 中；普通网页拖放得到的是 OPFS 副本，原文件不会被修改。**打开文件时**再把文件夹拖入 Folio Desk 窗口，也会显示三栏而非只能覆盖工作区：单个文件夹拖到“打开新标签页”直接用原文件夹（`local`，可编辑）；文件/多项目建立零复制文件索引，打开时才读取原文件。若升级后仍看到“保存卡住/拖放不生效”，先确认顶部版本号为 `v0.4.1`；旧 bundle 的错误页堆栈（如 `app-CzbrsCN6.js`）不是新代码。见 [v0.4.1 更新说明](docs/18-v0.4.1-stale-page-index-workspace.md)。
 6. 不熟悉时先点击 **进入示例工作区**：16 个内置文件（含 PDF 报告与 Notebook）存放在 OPFS 虚拟磁盘中，不影响本机文件，适合试用所有查看/编辑功能。v1 示例升级到 v2 时只补充新文件，不覆盖已有示例修改。
 7. Notebook 运行代码（可选）：解压后双击运行 `companion/folio-companion.exe`，保持窗口开启。需要本机 Python 含 `jupyter_client`/`ipykernel`；细节见 [Companion README](companion/README.md)。
 
@@ -24,7 +24,7 @@
 |---|---|---|
 | 文件资源管理器 | **打开文件夹默认独占全屏 Explorer**：后退/前进/上一级/面包屑、搜索、排序（名称/类型）、详细信息/大图标、Ctrl/Shift 多选、F2/Delete/Ctrl+A/Enter、工具栏与右键菜单、多选批量删除；**v0.4.0 列表只显示名称和类型（由扩展名推断），不预先 getFile() 读取每个文件**，只有真正双击打开时才访问/渲染内容 | 新建/重命名/副本/复制/剪切/粘贴/下载/删除；不预读文件以减轻大目录打开负担；仍无虚拟滚动、回收站与拖拽内部移动 |
 | 网页拖放导入 | v0.4.0：静态 http/https `host_permissions`，无运行时权限弹窗；设置中开启并保存后，在任意普通 http/https 顶层网页拖入文件/文件夹即由 Folio Desk 接管，打开新标签页中的 OPFS 导入副本；单文件直接查看，文件夹/多项目进入全屏 Explorer；按住 Shift/Alt 可临时交给网页默认 | **副本**，不改原文件；唯一 UUID 目录、校验路径/重复/大小，500 文件/300 MB/2000 目录/32 层上限；仅 http/https 顶层页面，不含新标签页、`edge://`、PDF 阅读器、`file://`、iframe；推荐开启但默认关闭；副本为临时工作区，不进入最近列表/上次工作区 |
-| 插件内 Explorer 拖放区（v0.3.1，v0.4.0 扩展） | **只要打开了工作区（包括打开文件后的编辑器布局）**拖入就显示三栏：**覆盖工作区**（文件夹替换当前工作区，未保存先确认）、**打开新标签页**（单个文件夹 → 新标签页打开**原文件夹** `local` 工作区，可编辑；文件 → OPFS 副本；多项目 → 副本 Explorer）、**文件资源管理器**（复制到 Explorer 当前文件夹，跟随 `/docs`） | 覆盖区仅接受文件夹；新标签页文件夹会请求 Edge 读写权限（原生“保存更改”提示），拒绝则不出新标签；文件为副本；复制到当前文件夹同名自动 `name - 副本`，不覆盖，并防止文件夹复制到自身/子目录 |
+| 插件内 Explorer 拖放区（v0.4.1） | **只要打开了工作区（包括打开文件后的编辑器布局）**拖入就显示三栏：**覆盖工作区**（文件夹替换当前工作区，未保存先确认）、**打开新标签页**（单个文件夹 → 新标签页打开**原文件夹** `local` 工作区，可编辑；单个文件/多项目 → 建立**零复制文件索引** `kind='index'`，只在打开时读取原文件）、**文件资源管理器**（复制到 Explorer 当前文件夹，跟随 `/docs`） | 覆盖区仅接受文件夹；新标签页文件夹会请求 Edge 读写权限（原生“保存更改”提示），拒绝则不出新标签；文件/多项目在索引工作区中不复制字节，保存时按需请求写权限写回原文件；索引顶层新建/删除只存在当前内存索引；复制到当前文件夹同名自动 `name - 副本`，不覆盖，并防止文件夹复制到自身/子目录 |
 | 文本/代码 | CodeMirror 6，按语言动态加载语法高亮、括号/引号自动闭合、自动补全、自动缩进、多光标、搜索、撤销/重做 | JS/TS/JSX/TSX、HTML、CSS、JSON、Markdown、Python、XML、C/C++、Java、Rust、SQL、YAML、Shell、PowerShell、TOML 等；其余为纯文本 |
 | 数据 / 配置 | **v0.4.0 阅读模式**：CSV/TSV 只读表格预览（引号、转义、字段内换行；前 500 行 × 80 列）；JSON 格式化与对象/数组摘要；YAML/TOML/INI/XML/Plist/配置源码只读预览；工具栏“源码”切回 CodeMirror 编辑 | 默认阅读（data kind）；CSV/TSV/JSON/JSONC/JSON5/NDJSON/YAML/YML/TOML/INI/CFG/CONF/PROPERTIES/ENV/XML/XSD/XSL/PLIST；文本上限 8 MB；解析失败显示错误与只读原文 |
 | Markdown | **Rust → WebAssembly** 引擎 `pulldown-cmark` + `ammonia` 消毒，任务列表、表格、脚注、删除线；**LaTeX 数学公式**支持 `$...$`、`$$...$$`、`\(...\)`、`\[...\]`，兼容 `$\alpha $` 内侧带空格写法；对行内 `align/gather/...` 自动换 aligned/gathered、对裸 `\mathop \bigcup` 自动包裹成 `\mathop{\bigcup}`、补齐导出缺失的结尾括号；**跨空行的 `$$ ... $$` 块会先折叠内部空白行**再识别；所有修复仅在解析失败/需要规范化时启用；浏览器端按需加载本地 KaTeX（含字体/CSS/HTML+MathML），只读 Markdown 与 Notebook Markdown 单元共用；相对链接与相对图片在应用内打开 | 原始 HTML 默认关闭；开启后仍走白名单消毒；代码块/行内代码中的公式不渲染；KaTeX 是数学子集而非完整 LaTeX，禁用 trust 命令（如 `\href`）；无法修复的语法错误仍显示红色原文/tooltip；无公式时不加载 KaTeX 资源；代码块高亮按需加载 |
@@ -72,7 +72,7 @@ npm ci
 npm run build          # tsc --noEmit + vite build -> dist/
 npm test               # Vitest 单元测试
 npm run test:e2e       # Playwright + Edge，加载 dist/，独立临时配置
-npm run package        # build + 打包 release/folio-desk-0.4.0.zip（含 companion 0.2.1 运行时 + README）+ sha256
+npm run package        # build + 打包 release/folio-desk-0.4.1.zip（含 companion 0.2.1 运行时 + README）+ sha256
 ```
 
 WASM 引擎已随仓库提供（`src/generated/md-engine/`），普通构建无需 Rust。要修改引擎：
@@ -105,7 +105,7 @@ folio-desk/                         ← GitHub 仓库根目录 (WebExplorer)
 │     ├─ App.tsx main.tsx app.css  应用壳、工作区/标签状态、CRUD、拖放、菜单
 │     ├─ types.ts                  标签、OfficeDraft、对话框类型
 │     ├─ lib/                      路径/链接解析、类型识别、语言懒加载、Markdown WASM 包装、代码块高亮、dataPreview(CSV)、xlsx 纯函数、Companion 客户端
-│     ├─ workspace/                fs.ts 文件系统原语、recent.ts IndexedDB 句柄、demo.ts OPFS 示例、dropHandles.ts 句柄递归/复制
+│     ├─ workspace/                fs.ts 文件系统原语、recent.ts IndexedDB 句柄、demo.ts OPFS 示例、dropHandles.ts 句柄递归/复制、indexWorkspace.ts 文件索引虚拟根
 │     ├─ settings/SettingsDialog.tsx
 │     ├─ components/               Explorer、ExplorerView(全屏)、Modal、ContextMenu、Toasts、Dialogs、WorkspaceStart 等
 │     ├─ office/                   xlsxOps(ExcelJS)、docxOps(mammoth/docx)、pptxOps(JSZip/OOXML)
@@ -128,7 +128,7 @@ folio-desk/                         ← GitHub 仓库根目录 (WebExplorer)
 - **按需加载**：React.lazy 查看器；CodeMirror 与每种语言包按文件扩展名动态 import；Markdown WASM 首次打开 md 才加载；highlight.js 仅在存在 fenced code 时加载；docx-preview、mammoth、ExcelJS、JSZip 各自分块。切换标签卸载活动查看器，Office 草稿是可序列化内存数据，不依赖组件存活。
 - **HTML 安全**：静态预览剥离 `<script>` + sandbox 无脚本权限；开启脚本后用 `sandbox-html.html`（Manifest V3 sandbox page，独立 opaque origin，无扩展 API）。Markdown 原始 HTML 经 ammonia 清洗；Notebook 的 HTML 输出只在 `sandbox=""` iframe 中呈现。
 - **网页拖放**：manifest 静态声明 `host_permissions: http://127.0.0.1/*, http://*/*, https://*/*`；没有可选权限/运行时权限请求。设置仍默认 `browserFileDrop=false`，开启并保存后才动态注册 `drop-main.js`；无需任何权限弹窗（有头实测保存 73ms）。drop 时同步打开 `drop-receiver.html`，跨来源只传 `File`（不传句柄），接收页写入唯一 UUID 的 OPFS 副本再交给 `app.html?dropImport=`；普通网页拖放不写回原文件、不进入最近/上次工作区；关闭设置注销脚本（静态 host 权限保留）。浏览器内部页面、`file://`、PDF 阅读器和 iframe 不在范围。
-- **插件内三区域拖放**：只要存在工作区（包括打开文件后的编辑器布局），drag 即显示 `[data-drop-zone]` 覆盖层。覆盖工作区=原文件夹 `local`；打开新标签页=单个文件夹走 `requestWorkspacePermission` + 最近记录 + `chrome.tabs.create(app.html?openWorkspace=id)` 在**新标签直接打开原文件夹（可修改）**，文件则走共享 OPFS writer + `dropImport`；文件资源管理器=复制到当前目录（同名 `uniqueCopyName` 自动副本、不覆盖、防自复制）。Explorer `currentDir` 通过 `onDirectoryChange` 同步。
+- **插件内三区域拖放（v0.4.1 零复制）**：只要存在工作区（包括打开文件后的编辑器布局），drag 即显示 `[data-drop-zone]` 覆盖层。覆盖工作区=原文件夹 `local`；打开新标签页=单个文件夹走 `requestWorkspacePermission` + 最近记录 + `chrome.tabs.create(app.html?openWorkspace=id)` 在**新标签直接打开原文件夹（可修改）**，单个文件/多项目走 `saveIndexWorkspace`（IndexedDB 仅存 handles）→ `app.html?indexWorkspace=id` → `IndexDirectoryHandle` 虚拟根 `kind='index'`，**不复制字节、只在打开时读取**；文件资源管理器=显式复制到当前目录（同名 `uniqueCopyName` 自动副本、不覆盖、防自复制）。Explorer `currentDir` 通过 `onDirectoryChange` 同步。
 - **Explorer 轻量列表**：`ExplorerView` 的加载 effect 只做 `listDirectory`，不对每个文件 `getFile()`；表格只显示名称/类型（类型由扩展名推断），不提供修改日期/大小列与排序；打开文件后才读内容/大小。
 - **数据阅读器**：`DataViewer` 懒加载；CSV/TSV 表格（`parseDelimitedPreview` 处理引号/转义/换行；前 500 行×80 列）；JSON 格式化；YAML/TOML/XML 等只读原样；切换“源码”走 TextViewer。PPTX 图片通过 slide rels 读为 data URL；预览缩放 25–400%；ImageViewer 用非 passive wheel 监听处理 Ctrl/Meta 缩放。
 - **PDF/Notebook 按需**：PdfViewer/pdf.js/worker 只在打开 PDF 时加载，canvas 只在近视口页存在；NotebookViewer 只在打开 ipynb 时加载；IPython 内核只在 Companion 运行且打开 Notebook/运行单元时启动，可一键关闭。
@@ -137,13 +137,13 @@ folio-desk/                         ← GitHub 仓库根目录 (WebExplorer)
 
 - **Rust**：`cargo test` **8 passed**（渲染、GFM 表格/任务列表、原始 HTML 过滤/消毒、`javascript:` 链接、硬换行、代码语言 class；v0.2.3 新增数学占位符/代码隔离测试）。
 - **Vitest**：8 个测试文件，**63 passed**（dataPreview 3 tests；fileKinds 20 tests 覆盖 data/csv/json/yaml；原 tex/mathRepair/dropImport/settings/xlsx/path）。
-- **Playwright E2E**：**13 个场景全部通过**（v0.4.0 最终复跑约 1.6 分钟，Edge 159，独立临时配置，详见 [测试报告](docs/06-test-report.md) §6–§16）：数据阅读（JSON 格式化、CSV 表格、YAML 只读源码）、打开文件时三栏仍出现、Explorer 两列轻量列表+类型排序、生产静态 host 下网页拖放（文件夹+文件，必须开启并保存）、PPTX 第 4 页图片解码+按钮/滚轮缩放、图片 Ctrl+滚轮（适应→112%）、脏文件标签/浏览器 beforeunload 双保护；原有 Markdown/设置/Office/启动/Notebook/PDF 回归通过。
+- **Playwright E2E**：**13 个场景全部通过**（v0.4.1 最终复跑约 1.6 分钟，Edge 159，独立临时配置，详见 [测试报告](docs/06-test-report.md) §6–§17）：数据阅读（JSON 格式化、CSV 表格、YAML 只读源码）、打开文件时三栏仍出现、newTab 单文件为“文件索引”（`kind='index'`、topbar 文件索引、内容按需读取）、Explorer 两列轻量列表+类型排序、生产静态 host 下网页拖放（文件夹+文件，必须开启并保存）、PPTX 第 4 页图片解码+按钮/滚轮缩放、图片 Ctrl+滚轮（适应→112%）、脏文件标签/浏览器 beforeunload 双保护；原有 Markdown/设置/Office/启动/Notebook/PDF 回归通过。控制台警告探针：打开带代码块的 Markdown 后 warning/error=`[]`。
 - **有头可见 Edge 实测**（headed Playwright 真实鼠标/键盘/滚轮 + 截图）：`docs/screenshots/v040-settings.png`（设置页）、`v040-web-folder-drop.png`（普通网页拖文件夹新标签导入）、`v040-json-reader.png`、`v040-csv-reader.png`、`v040-pptx-image-zoom.png`（第 4 页图片 + Ctrl 滚轮 110%）、`v040-image-zoom.png`（图片 Ctrl 滚轮 112%）、`v040-three-zones.png`（打开文件时三栏）。实测保存设置 73ms，无任何权限弹窗。
 - **CUA 桌面真人操作**：在独立可见 Edge 中原生权限弹窗点击“保存更改”（UIA Invoke）→ 新标签页成为拖入文件夹的 `local` 工作区（topbar“本机”、原文件夹名）→ 双击 `原始文件.txt`，在 CodeMirror 输入 `CUA-REAL-WRITE-CHECK` 并按 Ctrl+S → 从磁盘读到两行内容已写回。证明“打开新标签页（文件夹）”是原文件夹直接可改，不是副本。另保留的 v0.2/v0.3 桌面实测记录见测试报告；测试窗口均为独立临时 profile。
 - **按需加载/内存抽样**：欢迎页仅加载外壳（JSHeap ~3.3 MB）；进入示例树 ~4.2 MB；打开 Markdown 后 ~4.9 MB，且只新增 MarkdownViewer chunk 与 WASM；打开 XLSX 后才加载 `exceljs.min-*.js` 等 chunk，堆 ~8.2 MB；关闭 XLSX 标签并强制 GC 后 ~6.9 MB，DOM 中 `.xlsx-grid` 数量为 0。已加载的 ES module 缓存不会自动卸载，但远低于“同时启用所有引擎”的量级。详见测试报告。
 - 完整截图、逐项验收、未完成项和已知缺陷见 [测试报告](docs/06-test-report.md)。
 
-> v0.4.0 的静态网页权限、原文件夹直接编辑、数据阅读、PPT/图片/Explorer 改进见 [v0.4.0 更新说明](docs/17-v0.4.0-drop-static-permissions-readers.md)；v0.3.1 的设置授权修复与 Explorer 三区域拖放见 [v0.3.1 更新说明](docs/16-v0.3.1-drop-settings-and-zones.md)；v0.3.0 的网页拖放导入见 [v0.3.0 更新说明](docs/15-v0.3.0-browser-drop-import.md)；v0.2.7 的裸 `\mathop \bigcup` 运算符修复见 [v0.2.7 更新说明](docs/14-v0.2.7-mathop-operator.md)；v0.2.6 的跨空行 `$$...$$` 块公式修复见 [v0.2.6 更新说明](docs/13-v0.2.6-display-math-blank-lines.md)；v0.2.5 的 KaTeX 失败公式自动修复见 [v0.2.5 更新说明](docs/12-v0.2.5-math-repair.md)；v0.2.4 修复带空格的 `$ ... $` 见 [v0.2.4 更新说明](docs/11-v0.2.4-math-padding.md)；v0.2.3 的 Markdown LaTeX 公式渲染见 [v0.2.3 更新说明](docs/10-v0.2.3-math.md)；v0.2.2 的 Notebook 运行稳定性与耗时显示见 [v0.2.2 更新说明](docs/09-v0.2.2-notebook-timing.md)；中文 Windows 内核连接 hotfix 见 [v0.2.1 修复说明](docs/08-v0.2.1-hotfix.md)。v0.2.0 的完整功能/边界见 [v0.2.0 发布说明](docs/07-v0.2.0-release-notes.md)。
+> v0.4.1 的旧 bundle 误用修复、自动刷新与零复制文件索引见 [v0.4.1 更新说明](docs/18-v0.4.1-stale-page-index-workspace.md)；v0.4.0 的静态网页权限、原文件夹直接编辑、数据阅读、PPT/图片/Explorer 改进见 [v0.4.0 更新说明](docs/17-v0.4.0-drop-static-permissions-readers.md)；v0.3.1 的设置授权修复与 Explorer 三区域拖放见 [v0.3.1 更新说明](docs/16-v0.3.1-drop-settings-and-zones.md)；v0.3.0 的网页拖放导入见 [v0.3.0 更新说明](docs/15-v0.3.0-browser-drop-import.md)；v0.2.7 的裸 `\mathop \bigcup` 运算符修复见 [v0.2.7 更新说明](docs/14-v0.2.7-mathop-operator.md)；v0.2.6 的跨空行 `$$...$$` 块公式修复见 [v0.2.6 更新说明](docs/13-v0.2.6-display-math-blank-lines.md)；v0.2.5 的 KaTeX 失败公式自动修复见 [v0.2.5 更新说明](docs/12-v0.2.5-math-repair.md)；v0.2.4 修复带空格的 `$ ... $` 见 [v0.2.4 更新说明](docs/11-v0.2.4-math-padding.md)；v0.2.3 的 Markdown LaTeX 公式渲染见 [v0.2.3 更新说明](docs/10-v0.2.3-math.md)；v0.2.2 的 Notebook 运行稳定性与耗时显示见 [v0.2.2 更新说明](docs/09-v0.2.2-notebook-timing.md)；中文 Windows 内核连接 hotfix 见 [v0.2.1 修复说明](docs/08-v0.2.1-hotfix.md)。v0.2.0 的完整功能/边界见 [v0.2.0 发布说明](docs/07-v0.2.0-release-notes.md)。
 
 ## 文档索引
 
@@ -165,6 +165,7 @@ folio-desk/                         ← GitHub 仓库根目录 (WebExplorer)
 - [v0.3.0 网页拖放导入（OPFS 副本）](docs/15-v0.3.0-browser-drop-import.md)
 - [v0.3.1 设置授权不卡住 + Explorer 三区域拖放](docs/16-v0.3.1-drop-settings-and-zones.md)
 - [v0.4.0 静态网页授权 + 原文件夹直接编辑 + 数据阅读 + PPT/图片/Explorer 改进](docs/17-v0.4.0-drop-static-permissions-readers.md)
+- [v0.4.1 旧 bundle 误用修复 + 新标签零复制文件索引](docs/18-v0.4.1-stale-page-index-workspace.md)
 - [Companion 使用与 API 文档](companion/README.md)
 
 ## 仓库

@@ -73,20 +73,15 @@ async function reloadExistingOnUpdate(): Promise<boolean> {
   }
 }
 
-chrome.runtime.onInstalled.addListener((details) => {
-  void reconcileDropScripts(true);
-  if (details.reason === 'update') {
-    // After reloading an unpacked extension an old app tab would keep running
-    // the previous bundle (or become orphaned). Refresh it so the user never
-    // tests a stale version by accident. If no tab exists, follow auto-open.
-    void (async () => {
-      const reloaded = await reloadExistingOnUpdate();
-      if (reloaded) return;
-      await openOnBoot();
-    })();
-    return;
-  }
-  void openOnBoot();
+chrome.runtime.onInstalled.addListener(() => {
+  // Always reload existing app tabs on install/reload/update. For an unpacked
+  // extension Edge may report this as install; otherwise an old tab keeps
+  // running the previous bundle (and its chrome.runtime calls become invalid).
+  void (async () => {
+    await reconcileDropScripts(true);
+    const reloaded = await reloadExistingOnUpdate();
+    if (!reloaded) await openOnBoot();
+  })();
 });
 
 chrome.runtime.onStartup.addListener(() => {

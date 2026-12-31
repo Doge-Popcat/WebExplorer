@@ -39,7 +39,7 @@ export function isMoveSupported(handle: FileSystemHandle): boolean {
   return typeof (handle as MovableHandle).move === 'function';
 }
 
-export async function queryWorkspacePermission(handle: FileSystemDirectoryHandle): Promise<PermissionState> {
+export async function queryWorkspacePermission(handle: FileSystemHandle): Promise<PermissionState> {
   const capable = handle as PermissionCapable;
   if (typeof capable.queryPermission !== 'function') return 'granted';
   try {
@@ -49,7 +49,7 @@ export async function queryWorkspacePermission(handle: FileSystemDirectoryHandle
   }
 }
 
-export async function requestWorkspacePermission(handle: FileSystemDirectoryHandle): Promise<boolean> {
+export async function requestWorkspacePermission(handle: FileSystemHandle): Promise<boolean> {
   const capable = handle as PermissionCapable;
   if (typeof capable.requestPermission !== 'function') return true;
   try {

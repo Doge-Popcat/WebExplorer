@@ -335,3 +335,11 @@ type OpenTab = {
 - **图片**：ImageViewer `.image-stage` ref + 非 passive `wheel`（Ctrl/Meta 时 preventDefault + zoomBy(1.12/1.12^-1)）；MIME/IMAGE_EXTENSIONS 新增 APNG/JFIF/JPE/PJP。
 - **未保存关闭**：代码未改；`unsaved-close.spec.ts` 补充浏览器 beforeunload `page.close({runBeforeUnload:true})` 对话框断言，文件标签三分支保持。
 - **测试与构建**：新增 data-reader.utils/数据阅读 E2E、unsaved-close E2E、app-drop-zones 编辑器布局三栏；browser-drop 不再复制测试 dist，直接用生产 dist；v2-features 更新两列/类型排序。演示 `产品介绍.pptx` 由 python-pptx 添加第 4 页图片示例（`public/demo/files/office/产品介绍.pptx`），E2E 验图片解码/缩放。
+
+## 18. v0.4.1 架构增补：升级后旧页面失效、零复制文件索引
+
+- **旧页面诊断**：用户截图堆栈 `app-CzbrsCN6.js`；当前 v0.4.0 入口 `app-CA3G9wSN.js`。`Secure Preferences` 的 `extensions.settings.<id>` 已为 path `dist`、service_worker_registration_info.version `0.4.0`、active_permissions 静态 http/https。
+- **自愈**：`background.ts` `onInstalled`（任意 reason）执行 `reconcileDropScripts(true)` → `reloadExistingOnUpdate()`（runtime.getContexts(documentUrls:[app.html]) → tabs.reload）；`reloaded=false` 才 openOnBoot。`main.tsx` 每 2s/focus 检查 `chrome.runtime.id/getURL`，异常则 location.reload。`drop-main.js` 顶部 `if(!chrome.runtime?.id) return`。`highlight.ts` 先 flatten `block.children` 再 hljs.highlightElement。
+- **Index workspace**：`src/app/workspace/indexWorkspace.ts` 新 IndexedDB `folio-desk-index-workspaces/indexes`；record `{id,name,handles,autoOpenFile,createdAt}`；`IndexDirectoryHandle` 内存虚拟根，values async generator、getFileHandle/getDirectoryHandle return original handles、缺省 throws NotFoundError、create throws friendly 不支持顶层新建/removeEntry 只删内存映射。类型 `kind:'index'`。
+- **App**：`importDropIntoNewTab` 单 directory → 原 local；其余 top handles → `saveIndexWorkspace` → `chrome.tabs.create(app.html?indexWorkspace=<uuid>)`，**删除了 App 内 OPFS newTab copy 路径**（`collectDropFromHandles/validate.../write.../storePendingDropImport` 不再被 App 使用）；boot query `indexWorkspace` → get record → adopt index virtual root → 单文件 auto `openFile`；`saveTab` 对文件 handle 调 `queryWorkspacePermission`（类型已放宽为 FileSystemHandle），prompt 时在保存手势里 `requestWorkspacePermission`，成功 toast“已保存到原文件”；topbar/侧栏/Explorer eyebrow 加“文件索引”。`adoptWorkspace` 对 index 跳过 lastWorkspace；不进入 recent。
+- **保持**：global 网页拖放仍 OPFS copy；import zone 仍显式复制当前目录；文件夹单目录 newTab 仍 local 原文件夹。

@@ -286,7 +286,11 @@ export default function ExplorerView({
           <span className="explorer-page-icon"><FolderOpen size={24} /></span>
           <div>
             <span className="explorer-page-eyebrow">
-              {workspace.kind === 'import' ? '拖放导入副本 · 原文件未改动' : '文件资源管理器'}
+              {workspace.kind === 'import'
+                ? '拖放导入副本 · 原文件未改动'
+                : workspace.kind === 'index'
+                  ? '文件索引 · 原文件按需读取'
+                  : '文件资源管理器'}
             </span>
             <h1>{currentName}</h1>
           </div>

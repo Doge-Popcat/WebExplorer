@@ -3,8 +3,8 @@ import type { FileKind, ViewMode } from './lib/fileKinds';
 export interface WorkspaceState {
   id: string;
   name: string;
-  /** "import" is a private OPFS copy created by an opt-in browser-wide drop. */
-  kind: 'local' | 'demo' | 'import';
+  /** "import" is a private OPFS copy; "index" is a zero-copy list of original handles. */
+  kind: 'local' | 'demo' | 'import' | 'index';
   handle: FileSystemDirectoryHandle;
 }
 

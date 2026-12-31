@@ -15,6 +15,11 @@ export async function highlightCodeBlocks(root: HTMLElement): Promise<void> {
     if (!hljs.getLanguage(match[1])) continue;
     try {
       block.removeAttribute('data-highlighted');
+      // highlight.js warns if a code element already has child elements. Code
+      // fences should be plain text; flatten any DOM created by an upstream
+      // renderer before applying highlight spans so no unescaped-HTML warning
+      // is emitted in the extension error page.
+      if (block.children.length > 0) block.textContent = block.textContent ?? '';
       hljs.highlightElement(block);
     } catch {
       // A code fence should never break the whole document preview.

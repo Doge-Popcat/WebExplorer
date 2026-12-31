@@ -35,13 +35,9 @@ import {
 import { syncDropScripts } from '../shared/dropAccess';
 import {
   consumePendingDropImport,
-  pendingDropImportKey,
-  removeDropImportDirectory,
-  storePendingDropImport,
-  validateDropImportPayload,
-  writeDropImportDirectory,
 } from '../shared/dropImport';
-import { collectDropFromHandles, copyDropHandlesIntoDirectory } from './workspace/dropHandles';
+import { copyDropHandlesIntoDirectory } from './workspace/dropHandles';
+import { createIndexDirectoryHandle, getIndexWorkspace, saveIndexWorkspace } from './workspace/indexWorkspace';
 import {
   classifyFile,
   canToggleMode,
@@ -294,7 +290,7 @@ export default function App() {
     } catch (reason) {
       notify(describeFsError(reason), 'error');
     }
-    if (next.kind !== 'import') {
+    if (next.kind !== 'import' && next.kind !== 'index') {
       try {
         await setLastWorkspace(next.kind === 'demo' ? { kind: 'demo' } : { kind: 'local', id: next.id });
       } catch {
@@ -329,6 +325,7 @@ export default function App() {
         const query = new URLSearchParams(window.location.search);
         const pendingImportId = query.get('dropImport');
         const openWorkspaceId = query.get('openWorkspace');
+        const indexWorkspaceId = query.get('indexWorkspace');
         if (pendingImportId) {
           try {
             const pending = await consumePendingDropImport(pendingImportId);
@@ -387,6 +384,36 @@ export default function App() {
             } catch (reason) {
               if (!cancelled) notify(describeFsError(reason), 'error');
             }
+          }
+        }
+
+        if (indexWorkspaceId) {
+          try {
+            const record = await getIndexWorkspace(indexWorkspaceId);
+            if (cancelled) return;
+            window.history.replaceState(null, '', window.location.pathname);
+            if (record) {
+              await adoptWorkspace({
+                id: `index-${record.id}`,
+                name: `文件索引 · ${record.name}`,
+                kind: 'index',
+                handle: createIndexDirectoryHandle(record),
+              });
+              if (cancelled) return;
+              if (record.autoOpenFile) {
+                const opened = await openFile(record.autoOpenFile);
+                notify(
+                  opened ? '已打开原文件（文件索引，不复制）' : '文件索引已建立，但无法打开该文件。',
+                  opened ? 'success' : 'error',
+                );
+              } else {
+                notify(`已建立文件索引（${record.handles.length} 项，不复制文件）；打开时才读取内容。`, 'success');
+              }
+              return;
+            }
+            notify('文件索引不存在或已失效，请重新拖入。', 'error');
+          } catch (reason) {
+            if (!cancelled) notify(describeFsError(reason), 'error');
           }
         }
 
@@ -815,6 +842,18 @@ export default function App() {
     if (!tab || !tab.dirty) return true;
     if (savingRef.current.has(tabId)) return false;
     savingRef.current.add(tabId);
+    // Index workspaces hold original file handles obtained from a drop. Their
+    // read permission is granted by the drop, while write may still need a
+    // user-gesture permission request before createWritable can succeed.
+    const writePermission = await queryWorkspacePermission(tab.handle);
+    if (writePermission !== 'granted') {
+      const granted = await requestWorkspacePermission(tab.handle);
+      if (!granted) {
+        savingRef.current.delete(tabId);
+        notify(`未授予写入原文件“${tab.name}”的权限，修改尚未保存。`, 'error');
+        return false;
+      }
+    }
     const heavy = isOfficeKind(tab.kind);
     if (heavy && !quiet) setBusy('正在保存 Office 文档…');
     try {
@@ -867,7 +906,11 @@ export default function App() {
       }
       if (!quiet) {
         notify(
-          workspaceRef.current?.kind === 'import' ? `已保存到拖放副本：${tab.name}` : `已保存：${tab.name}`,
+          workspaceRef.current?.kind === 'index'
+            ? `已保存到原文件：${tab.name}`
+            : workspaceRef.current?.kind === 'import'
+              ? `已保存到拖放副本：${tab.name}`
+              : `已保存：${tab.name}`,
           'success',
         );
       }
@@ -1271,8 +1314,7 @@ export default function App() {
   }
 
   async function importDropIntoNewTab(handles: FileSystemHandle[]): Promise<void> {
-    setBusy('正在准备新标签页拖放副本…');
-    let id: string | null = null;
+    setBusy('正在准备新标签页…');
     try {
       if (handles.length === 1 && handles[0].kind === 'directory') {
         const directory = handles[0] as FileSystemDirectoryHandle;
@@ -1293,29 +1335,21 @@ export default function App() {
         notify(`已在新标签页打开原文件夹：${record.name}（可直接修改）`, 'success');
         return;
       }
-      const collected = await collectDropFromHandles(handles);
-      const incoming = validateDropImportPayload(collected.files, collected.directories);
-      id = crypto.randomUUID();
-      const meta = await writeDropImportDirectory(
-        id,
-        incoming,
-        collected.name,
-        collected.autoOpenFile,
-        (done, total, path) => setBusy(`正在复制新标签页副本（${done}/${total}）：“${path}”…`),
+      const top = handles.filter((handle) => handle.kind === 'file' || handle.kind === 'directory');
+      if (top.length === 0) throw new Error('拖放没有提供文件或文件夹句柄');
+      setBusy('正在建立文件索引（不复制文件）…');
+      const record = await saveIndexWorkspace(
+        top,
+        top.length === 1 ? top[0].name : `${top.length} 项`,
+        top.length === 1 && top[0].kind === 'file' ? top[0].name : null,
       );
-      await storePendingDropImport(meta);
       await chrome.tabs.create({
-        url: `${chrome.runtime.getURL('app.html')}?dropImport=${encodeURIComponent(id)}`,
+        url: `${chrome.runtime.getURL('app.html')}?indexWorkspace=${encodeURIComponent(record.id)}`,
         active: true,
       });
-      id = null;
-      notify('已在新标签页打开拖放副本；原文件不会被修改。', 'success');
+      notify('已在新标签页打开文件索引（不复制文件；打开时才读取原文件）', 'success');
     } catch (reason) {
-      if (id) {
-        await chrome.storage.session.remove(pendingDropImportKey(id)).catch(() => undefined);
-        await removeDropImportDirectory(id);
-      }
-      notify(`无法打开新标签页副本：${describeFsError(reason)}`, 'error');
+      notify(`无法在新标签页打开：${describeFsError(reason)}`, 'error');
     } finally {
       setBusy(null);
     }
@@ -1462,7 +1496,13 @@ export default function App() {
             {workspace ? (
               <>
                 <span className="topbar-pill">
-                  {workspace.kind === 'demo' ? '示例' : workspace.kind === 'import' ? '拖放副本' : '本机'}
+                  {workspace.kind === 'demo'
+                    ? '示例'
+                    : workspace.kind === 'import'
+                      ? '拖放副本'
+                      : workspace.kind === 'index'
+                        ? '文件索引'
+                        : '本机'}
                 </span>
                 <span>{workspace.name}</span>
                 {showExplorer ? (
@@ -1686,8 +1726,8 @@ export default function App() {
                 <span className="drop-zone-icon"><FolderPlus size={30} /></span>
                 <span className="drop-zone-kicker">New tab</span>
                 <strong>打开新标签页</strong>
-                <span className="drop-zone-desc">拖入文件夹：在新标签页打开原文件夹（可修改）；拖入文件：复制为 OPFS 副本打开</span>
-                <span className="drop-zone-note">原文件夹直接编辑 · 文件为副本</span>
+                <span className="drop-zone-desc">拖入文件夹：新标签页直接编辑原文件夹；拖入文件/多项：建立文件索引，不复制，打开时才读取原文件</span>
+                <span className="drop-zone-note">不复制任何文件 · 仅索引句柄</span>
               </div>
               <div
                 data-drop-zone="import"

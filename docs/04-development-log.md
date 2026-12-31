@@ -362,3 +362,24 @@ release/folio-desk-0.2.0.zip (+ .sha256)
 
 ### 文档
 - 新增 docs/18-v0.4.1-stale-page-index-workspace.md；更新 README、docs/01、02、03、04、06。
+
+## 2026-12-31 夜 v0.4.2（保存不再等待任何标签注入 + HTML 本地 CSS/图片内联）
+
+### 用户反馈（确认版本已 v0.4.1 后）
+- 保存设置仍卡住、浏览器无提示；HTML 文件默认连 CSS 都不加载；直接往普通浏览器页面拖文件/文件夹仍无法调出插件。
+
+### 根因与修复
+- 保存卡住剩余阻塞：`saveSettingsFromDialog` await `syncDropScripts(..., injectOpenTabs=true)` → await `injectIntoOpenTabs` → `chrome.tabs.query` + `Promise.all(chrome.scripting.executeScript every http/https tab)`。活跃测试 profile 73ms，但睡眠/无响应标签会让 executeScript pending，Promise.all 永不 resolve。background onInstalled 也先 await reconcile 才 reload 旧页。
+- 改为保存只 await storage.set，设置 state/toast/close 立即；syncDropScripts fire-and-forget；register/unregister 后立刻 resolve，injectOpenTabs 后台执行；withTimeout：tabs.query 3s/每 tab executeScript 2.5s；background 先 reload 再后台 reconcile。
+- HTML CSS 根因：srcdoc 相对 URL 解析到 chrome-extension://<id>/，找不到工作区文件，仅内联 style 有效。
+- 新增 `src/app/viewers/htmlResources.ts`：prepareHtmlPreview DOMParser；link stylesheet → style（CSS @import 递归≤4，url() 字体/背景转 data URL）；inline style/style 属性重写；src/poster/srcset 转 data URL；返回 loaded/missing。HtmlViewer 接 workspaceHandle、effect 先 withoutScripts 再 prepare；静态 srcdoc 与 sandbox postMessage 均用 preparedHtml；`.preview-resource-note` 显示内联/缺失（缺失 title）。
+- CSS 加 `.preview-resource-note` 单行省略；ViewerHost 传入 workspaceHandle。
+- 版本 0.4.2；新增 E2E `html-resources.spec.ts`（create CSS+HTML→阅读→computed style/body bg/内联提示）；测试 console error 过滤仅 Playwright frameLocator sandbox helper 日志。
+
+### 验证
+- Vitest 63/8；Rust 8 未改；Playwright 全量 **14 passed（1.4m）**，含原 13 回归。
+- 控制台警告探针仍 []；HTML CSS E2E 通过。
+- 真实用户 Edge（CUA 观察）：v0.4.1 当前工作区 Answer 打开 index.html/css/book.css 等；确认版本后仍报告保存卡住，与上述 await 注入假设一致。修复后应由用户 reload 扩展 v0.4.2 再测。
+
+### 文档
+- 新增 docs/19-v0.4.2-nonblocking-save-html-resources.md；更新 README、docs/01、02、03、04、06。

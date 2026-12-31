@@ -76,7 +76,7 @@ export default function ViewerHost({
       case 'html':
         viewer = tab.mode === 'edit'
           ? <TextViewer tabId={tab.id} name={tab.name} value={tab.text ?? ''} settings={settings} resolvedTheme={resolvedTheme} onChange={onTextChange} />
-          : <HtmlViewer tab={tab} scriptsEnabled={settings.htmlScripts} />;
+          : <HtmlViewer tab={tab} workspaceHandle={workspaceHandle} scriptsEnabled={settings.htmlScripts} />;
         break;
       case 'svg':
         viewer = tab.mode === 'edit'

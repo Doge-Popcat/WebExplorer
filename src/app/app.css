@@ -1086,3 +1086,5 @@ code {
 .pptx-zoom-controls .icon-btn { width: 27px; height: 27px; }
 .pptx-zoom-controls input[type="range"] { width: 92px; accent-color: var(--accent); }
 .pptx-zoom-readout { min-width: 42px; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-secondary); font-size: 11px; }
+
+.preview-resource-note { min-width: 0; padding-left: 8px; color: var(--text-muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

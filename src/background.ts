@@ -78,9 +78,10 @@ chrome.runtime.onInstalled.addListener(() => {
   // extension Edge may report this as install; otherwise an old tab keeps
   // running the previous bundle (and its chrome.runtime calls become invalid).
   void (async () => {
-    await reconcileDropScripts(true);
     const reloaded = await reloadExistingOnUpdate();
     if (!reloaded) await openOnBoot();
+    // Do not block refreshing old app tabs on any content-script injection.
+    void reconcileDropScripts(true);
   })();
 });
 

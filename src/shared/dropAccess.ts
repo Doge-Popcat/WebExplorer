@@ -12,13 +12,25 @@ async function unregisterDropScripts(): Promise<void> {
   }
 }
 
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([
+    promise,
+    new Promise<undefined>((resolve) => {
+      timer = setTimeout(() => resolve(undefined), ms);
+    }),
+  ]).finally(() => {
+    if (timer !== undefined) clearTimeout(timer);
+  });
+}
+
 async function injectIntoOpenTabs(): Promise<void> {
   let tabs: chrome.tabs.Tab[] = [];
   try {
-    tabs = await chrome.tabs.query({ url: [...DROP_HOST_ORIGINS] });
+    tabs = (await withTimeout(chrome.tabs.query({ url: [...DROP_HOST_ORIGINS] }), 3000)) ?? [];
   } catch {
     try {
-      tabs = await chrome.tabs.query({});
+      tabs = (await withTimeout(chrome.tabs.query({}), 3000)) ?? [];
     } catch {
       return;
     }
@@ -27,7 +39,12 @@ async function injectIntoOpenTabs(): Promise<void> {
     tabs.map(async (tab) => {
       if (tab.id === undefined || !tab.url || !/^https?:/i.test(tab.url)) return;
       try {
-        await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: [DROP_SCRIPT_FILE] });
+        // Never let a sleeping/hung tab block saving settings or the update
+        // reload path; each injection is independently time-boxed.
+        await withTimeout(
+          chrome.scripting.executeScript({ target: { tabId: tab.id! }, files: [DROP_SCRIPT_FILE] }),
+          2500,
+        );
       } catch {
         // Pages that cannot be scripted (discarded, closed, restricted) are skipped.
       }
@@ -80,7 +97,9 @@ export function syncDropScripts(enabled: boolean, injectOpenTabs = false): Promi
         },
       ]);
     }
-    if (injectOpenTabs) await injectIntoOpenTabs();
+    // Registration is complete and the setting can be saved immediately.
+    // Injecting into already-open tabs is best-effort background work.
+    if (injectOpenTabs) void injectIntoOpenTabs().catch(() => undefined);
     return true;
   });
   syncQueue = task.then(() => undefined, () => undefined);

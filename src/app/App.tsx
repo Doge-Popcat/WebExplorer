@@ -1455,11 +1455,19 @@ export default function App() {
   async function saveSettingsFromDialog(next: Settings): Promise<Settings> {
     const saved = await saveSettings(next);
     setSettings(saved);
-    const active = await syncDropScripts(saved.browserFileDrop, saved.browserFileDrop);
-    if (saved.browserFileDrop && !active) {
-      throw new Error('内容脚本未注册；请检查网站访问权限后再次保存设置');
-    }
     notify('设置已保存并立即生效', 'success');
+    // Saving must never wait for content-script registration or injection into
+    // arbitrary (possibly sleeping/hung) tabs. Apply the drop-script toggle in
+    // the background; registration itself is a quick browser API call.
+    void syncDropScripts(saved.browserFileDrop, saved.browserFileDrop)
+      .then((active) => {
+        if (saved.browserFileDrop && !active) {
+          notify('网页拖放脚本注册失败；请检查扩展的网站访问权限后重新加载扩展。', 'error');
+        }
+      })
+      .catch((reason) => {
+        notify(`网页拖放脚本同步失败：${reason instanceof Error ? reason.message : String(reason)}`, 'error');
+      });
     return saved;
   }
 

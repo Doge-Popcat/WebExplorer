@@ -476,3 +476,32 @@ ${{A}_{i}}\bigcap {{A}_{j}}=\varnothing, i\ne j ,\underset{i=1}{\overset{n}{\mat
 ### 17.4 交付
 
 - 发布包 `release/folio-desk-0.4.1.zip`（6.42 MB，6,735,790 bytes），SHA-256 `437aac88ec325158471de3a51d06d9236fb04b888ffad7184a675fca5fa272eb`；与随附 `.sha256` 一致。
+
+## 18. v0.4.2 保存不再等待注入 + HTML 本地 CSS/图片内联（2026-12-31，第十三版）
+
+### 18.1 用户反馈与定位
+
+- 用户确认版本已显示 v0.4.1 后仍报：保存设置卡住（浏览器无提示）、HTML 默认连 CSS 都不加载、普通网页拖放仍无法调出插件。
+- 剩余阻塞点：`saveSettingsFromDialog` 在 v0.4.1 中仍 await `syncDropScripts(saved.browserFileDrop, saved.browserFileDrop)`，其内部 await `injectIntoOpenTabs()`，再 await `chrome.tabs.query` 和每个 http/https tab 的 `chrome.scripting.executeScript`（`Promise.all`）。简单测试 profile 下 73ms，但睡眠/无响应标签可能让 executeScript 一直 pending。background `onInstalled` 也曾先 await reconcile 再 reload old tabs。
+- HTML CSS：静态阅读 iframe 使用 `srcdoc` 原始 HTML，相对 CSS/img URL 相对 `chrome-extension://<id>/` 解析，找不到工作区文件；仅内联 `<style>` 生效。
+- 全局拖放不生效：保存设置从未成功，`browserFileDrop` 没写 true，动态 content script 未注册。
+
+### 18.2 修复
+
+- `App.saveSettingsFromDialog`：只 await `saveSettings`（chrome.storage.local.set）；立即 setSettings + toast + close dialog；`void syncDropScripts(...).then(...)` 后台，失败另报 toast。
+- `src/shared/dropAccess.ts`：`syncDropScripts` 在 register/unregister 后立即 resolve；`injectOpenTabs` 用 void；`withTimeout`：tabs.query 3000ms、每 tab executeScript 2500ms。`background.onInstalled` 先 reload existing app tabs（无则 openOnBoot），`void reconcileDropScripts(true)` 后台。
+- 新 `src/app/viewers/htmlResources.ts` 的 `prepareHtmlPreview(source, htmlPath, workspaceHandle)`：DOMParser；link stylesheet 读工作区 CSS 并替换成 `<style>`；@import 递归≤4 层、url() 字体/背景转 data URL；inline style/style 属性、src/poster/srcset 转 data URL；返回 loaded/missing；外部/数据 URL 不动，缺失丢 link/记录。
+- `HtmlViewer` 接 workspaceHandle（ViewerHost 传入）；effect 先 withoutScripts(若禁用) 再 prepare；`preparedHtml` 用于静态 srcDoc 及脚本 sandbox postMessage；`.preview-resource-note` 显示 `本地资源：内联 N 项 · 缺失 M 项`（title 缺失路径）；加载中 viewer-loading。
+- 版本 0.4.2；新增 E2E `html-resources.spec.ts`。
+
+### 18.3 验证
+
+- Vitest **63 passed / 8 files**；Rust 8 passed 未改。
+- Playwright **14 passed（约 1.4 分钟）**：新增 html-resources 通过（`src/resource-test.css` 相对 link → `.preview-resource-note` 含“内联 1 项”，iframe `.mark` computed color `rgb(4, 5, 6)`、body background `rgb(1, 2, 3)`）；原 13 回归（app-drop-zones、browser-drop、data-reader、folio×5、notebook、unsaved-close、v2-features×2）全部通过。
+- Console 警告探针仍 warning/error=[]；HTML E2E 仅过滤 Playwright frameLocator 注入 script-disabled srcdoc 被 sandbox 阻止的测试工具日志。
+- 未对用户真实 Edge 直接点击保存（其页面为 v0.4.1 旧实例，需要 reload 加载 v0.4.2）；已通过代码路径分析消除“保存 await 任意标签注入”这一全部阻塞链路。
+
+### 18.4 交付
+
+- 扩展版本 **0.4.2**；Companion 0.2.1 未改；旧 0.4.1 zip/sha 删除。
+- 发布包 `release/folio-desk-0.4.2.zip`（6.43 MB，6,737,828 bytes），SHA-256 `d9e5af894b1bcd14646ed9026ace837a898d8987c41bd8318826612f9e022239`；与随附 `.sha256` 一致。

@@ -138,6 +138,10 @@
 - **newTab 工作区**：单个文件夹 → 原文件夹 `local`（Edge 原生“保存更改/取消”提示）；单文件/多项目 → `kind='index'` 零复制文件索引（topbar“文件索引”，侧栏“原文件不复制”）。索引工作区没有复制字节，Explorer 只显示索引/目录项，打开文件时才读；普通文件编辑后 Ctrl+S 会在需要时弹出 Edge 读写权限“保存更改”，允许后写回**原文件**（toast“已保存到原文件”），拒绝/取消则未保存。索引工作区顶层新建/删除只存在内存虚拟根，刷新即失；要改目录结构请用原文件夹 `local`。
 - 全局网页拖放和“文件资源管理器”拖放区的显式副本语义未变；不要把测试/使用说明混淆。
 
+### 3.10 v0.4.2 注意：保存不等注入；HTML 资源只解析工作区
+- v0.4.2 保存设置只等待 `chrome.storage.local.set`；注册/注入在后台，tabs.query 3s、每 tab executeScript 2.5s 超时。保存后如需确认已注册，可用 `chrome.scripting.getRegisteredContentScripts()` 轮询；已开页面注入可能稍晚，新页面动态脚本自动生效。若保存后仍卡住，那不可能是在等注入，应检查是否真的加载了 v0.4.2（顶栏版本 + 重载）。权限提示预期不会出现，因为静态 host 已在 manifest 声明。
+- HTML 默认阅读会内联相对 CSS（`<link rel=stylesheet>`、@import、url() 图片/字体）与 `src/poster/srcset`；路径相对当前 HTML 工作区路径解析。没有工作区兄弟文件的 `kind='index'` 单文件索引会显示缺失，不奇怪。外部 http(s) 资源不转 data URL，仍按浏览器规则；脚本默认禁用，开启后 sandbox 收到的也是已内联资源 HTML。测试里 Playwright `frameLocator` 会让 browser 报 `Blocked script execution in 'about:srcdoc'`，这是测试工具注入 svg/helper 脚本被 sandbox 阻止，不是应用错误。
+
 ## 4. 验证记录格式
 
 开发日志每轮记录：日期、修改、测试命令、通过/失败数、桌面实测证据路径、未解决风险。最终 README 给出可复现的测试命令。

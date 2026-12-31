@@ -9,6 +9,8 @@
 
 > **v0.4.1（2026-12-31 夜）**：升级后旧 app 标签仍在运行旧 bundle（错误页堆栈 `app-CzbrsCN6.js`）会造成“v0.4.0 的保存仍卡住/拖放不生效”的假象；background `onInstalled` 无条件刷新已有 app 标签，main 增加 extension context 失效自动 reload，drop-main 增加 runtime guard，highlight.js 前 flatten 消除 unescaped HTML 警告。newTab 单个文件/多项目改为**零复制文件索引** `kind='index'`（IndexedDB 仅存 handles，虚拟根，按需读取；保存时请求写权限并写回原文件）；单个文件夹仍直接是原文件夹 `local`。详见 [v0.4.1 说明](18-v0.4.1-stale-page-index-workspace.md)。
 
+> **v0.4.2（2026-12-31 夜）**：用户确认 v0.4.1 仍保存卡住、HTML 默认不加载 CSS、全局拖放不生效。剩余阻塞是 `saveSettingsFromDialog` await `syncDropScripts` → await `injectIntoOpenTabs` → 等所有标签 `chrome.scripting.executeScript`；睡眠/无响应标签可让 Promise 长期 pending。改为保存仅等待 `chrome.storage.local.set`，注册/注入 fire-and-forget，query 3s/executeScript 2.5s 限时；background onInstalled 先 reload 再后台 reconcile。HTML 阅读预览新增 `prepareHtmlPreview`：内联工作区相对 CSS（含 @import、url() 字体/图片）与 img/audio/video/poster/srcset 为 style/data URL，显示内联/缺失数量。详见 [v0.4.2 说明](19-v0.4.2-nonblocking-save-html-resources.md)。
+
 ## 1. 产品目标
 
 把“文件资源管理器 + 文本/代码编辑器 + Markdown/HTML 预览 + 图片/视频查看 + 基础 Office 编辑”放进一个 Chromium 浏览器扩展页面。所有文件处理都在本机浏览器内完成，不上传、不依赖固定端口的后台 HTTP 服务，不修改浏览器主页。

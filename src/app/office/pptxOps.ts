@@ -29,12 +29,23 @@ export interface PptxShape {
   paragraphs: PptxParagraph[];
 }
 
+export interface PptxPicture {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  /** Data URL for browser-decodable formats; null means the format is shown as a placeholder. */
+  src: string | null;
+  name: string;
+}
+
 export interface PptxSlide {
   index: number;
   path: string;
   title: string;
   background: string;
   shapes: PptxShape[];
+  pictures: PptxPicture[];
 }
 
 export interface PptxModel {
@@ -53,6 +64,40 @@ export function splitPptxEditKey(key: string): { slidePath: string; nodeIndex: n
   const nodeIndex = Number(key.slice(hash + 1));
   if (!Number.isInteger(nodeIndex) || nodeIndex < 0) return null;
   return { slidePath: key.slice(0, hash), nodeIndex };
+}
+
+const PICTURE_MIME: Record<string, string> = {
+  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', jfif: 'image/jpeg', gif: 'image/gif',
+  webp: 'image/webp', bmp: 'image/bmp', ico: 'image/x-icon', avif: 'image/avif', svg: 'image/svg+xml',
+};
+const BROWSER_PICTURE_MIME = new Set(Object.values(PICTURE_MIME));
+const PICTURE_EXT = new Set([...Object.keys(PICTURE_MIME), 'tif', 'tiff', 'emf', 'wmf']);
+
+function pictureMime(target: string): { mime: string; supported: boolean } | null {
+  const ext = target.split('.').pop()?.toLowerCase() ?? '';
+  if (!PICTURE_EXT.has(ext)) return null;
+  const mime = PICTURE_MIME[ext];
+  if (mime && BROWSER_PICTURE_MIME.has(mime)) return { mime, supported: true };
+  return { mime: 'application/octet-stream', supported: false };
+}
+
+async function slideRelationships(zip: JSZip, slidePath: string): Promise<Map<string, string>> {
+  const slash = slidePath.lastIndexOf('/');
+  const relPath = `${slidePath.slice(0, slash)}/_rels/${slidePath.slice(slash + 1)}.rels`;
+  const xml = await zip.file(relPath)?.async('string');
+  const rels = new Map<string, string>();
+  if (!xml) return rels;
+  const doc = parseXml(xml);
+  for (const rel of Array.from(doc.getElementsByTagName('Relationship'))) {
+    const id = rel.getAttribute('Id');
+    const target = rel.getAttribute('Target');
+    if (!id || !target || rel.getAttribute('TargetMode') === 'External') continue;
+    const resolved = target.startsWith('/')
+      ? normalizePath(target.slice(1))
+      : normalizePath(`${slidePath.slice(0, slash)}/${target}`);
+    if (PICTURE_EXT.has(resolved.split('.').pop()?.toLowerCase() ?? '')) rels.set(id, resolved);
+  }
+  return rels;
 }
 
 function parseXml(text: string): Document {
@@ -80,7 +125,7 @@ function numAttr(element: Element | undefined | null, name: string): number | nu
   return Number.isFinite(value) ? value : null;
 }
 
-function parseSlide(xmlText: string, index: number, path: string): PptxSlide {
+async function parseSlide(xmlText: string, index: number, path: string, zip: JSZip): Promise<PptxSlide> {
   const doc = parseXml(xmlText);
   const allTextNodes = Array.from(doc.getElementsByTagNameNS(A_NS, 't'));
   const indexByNode = new Map<Element, number>();
@@ -89,6 +134,7 @@ function parseSlide(xmlText: string, index: number, path: string): PptxSlide {
     solidFillColor(firstByNs(doc, P_NS, 'bg')) ?? '#ffffff';
   const shapeTree = firstByNs(doc, P_NS, 'spTree');
   const shapes: PptxShape[] = [];
+  const pictures: PptxPicture[] = [];
   if (shapeTree) {
     for (const shapeNode of Array.from(shapeTree.getElementsByTagNameNS(P_NS, 'sp'))) {
       const transform = firstByNs(shapeNode, A_NS, 'xfrm');
@@ -156,6 +202,33 @@ function parseSlide(xmlText: string, index: number, path: string): PptxSlide {
         paragraphs,
       });
     }
+    const rels = await slideRelationships(zip, path);
+    for (const pictureNode of Array.from(shapeTree.getElementsByTagNameNS(P_NS, 'pic'))) {
+      const props = Array.from(pictureNode.children).find(
+        (child) => child.namespaceURI === P_NS && child.localName === 'spPr',
+      );
+      const transform = props ? firstByNs(props, A_NS, 'xfrm') : undefined;
+      const off = transform ? firstByNs(transform, A_NS, 'off') : undefined;
+      const ext = transform ? firstByNs(transform, A_NS, 'ext') : undefined;
+      const x = numAttr(off, 'x');
+      const y = numAttr(off, 'y');
+      const cx = numAttr(ext, 'cx');
+      const cy = numAttr(ext, 'cy');
+      if (x === null || y === null || cx === null || cy === null || cx <= 0 || cy <= 0) continue;
+      const blip = firstByNs(pictureNode, A_NS, 'blip');
+      const rid = blip?.getAttributeNS(R_NS, 'embed') ?? blip?.getAttribute('r:embed');
+      const target = rid ? rels.get(rid) : undefined;
+      if (!target) continue;
+      const mime = pictureMime(target);
+      if (!mime) continue;
+      const name = firstByNs(pictureNode, P_NS, 'cNvPr')?.getAttribute('name') ?? target.split('/').pop() ?? '图片';
+      let src: string | null = null;
+      if (mime.supported) {
+        const base64 = await zip.file(target)?.async('base64');
+        if (base64) src = `data:${mime.mime};base64,${base64}`;
+      }
+      pictures.push({ left: x, top: y, width: cx, height: cy, src, name });
+    }
   }
   const title =
     shapes
@@ -163,7 +236,7 @@ function parseSlide(xmlText: string, index: number, path: string): PptxSlide {
       .join(' ')
       .trim()
       .slice(0, 48) || `幻灯片 ${index + 1}`;
-  return { index, path, title, background, shapes };
+  return { index, path, title, background, shapes, pictures };
 }
 
 async function slidePaths(zip: JSZip): Promise<string[]> {
@@ -213,7 +286,7 @@ export async function loadPptxModel(bytes: ArrayBuffer): Promise<PptxModel> {
   const slides: PptxSlide[] = [];
   for (let i = 0; i < paths.length; i += 1) {
     const xml = await zip.file(paths[i])!.async('string');
-    slides.push(parseSlide(xml, i, paths[i]));
+    slides.push(await parseSlide(xml, i, paths[i], zip));
   }
   return { widthEmu, heightEmu, slides };
 }

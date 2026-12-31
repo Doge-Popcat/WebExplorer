@@ -2,28 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { DIST, PROJECT_ROOT, launchDesk, openViaExplorer } from './helpers';
-
-/**
- * The production manifest keeps http/https host access optional, so a real
- * install shows a browser permission prompt on Save. Headless Edge cannot
- * click that browser-chrome prompt; this isolated copy pre-grants the same
- * two origins while leaving every other production byte untouched.
- */
-function dropTestDist(): string {
-  const target = path.join(PROJECT_ROOT, '.tmp', 'e2e-browser-drop-dist');
-  fs.rmSync(target, { recursive: true, force: true });
-  fs.cpSync(DIST, target, { recursive: true });
-  const manifestPath = path.join(target, 'manifest.json');
-  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as {
-    host_permissions?: string[];
-    optional_host_permissions?: string[];
-  };
-  manifest.host_permissions = [...new Set([...(manifest.host_permissions ?? []), 'http://*/*', 'https://*/*'])];
-  delete manifest.optional_host_permissions;
-  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
-  return target;
-}
+import { PROJECT_ROOT, launchDesk, openViaExplorer } from './helpers';
 
 async function serveDropPage(): Promise<{ url: string; close: () => Promise<void> }> {
   const server = http.createServer((_request, response) => {
@@ -78,7 +57,7 @@ test('opt-in browser drop imports copies from ordinary pages and never writes th
   fs.writeFileSync(path.join(sourceFolder, 'nested', 'child.md'), '# 子目录文件\n\n来自拖入文件夹的嵌套内容。\n');
 
   const server = await serveDropPage();
-  const desk = await launchDesk({ extensionDist: dropTestDist() });
+  const desk = await launchDesk();
   const { page, context, errors } = desk;
   try {
     const webPage = await context.newPage();

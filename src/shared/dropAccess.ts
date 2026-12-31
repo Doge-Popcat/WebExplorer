@@ -44,36 +44,6 @@ export async function hasDropHostAccess(): Promise<boolean> {
   }
 }
 
-/**
- * Must be called from a user gesture (the explicit Authorize button). Resolves
- * false after `timeoutMs` if the native browser prompt is not answered, so UI
- * state can never hang on an invisible/dismissed prompt. A late Allow can still
- * grant the permission; callers re-check hasDropHostAccess before saving/closing.
- */
-export async function requestDropHostAccess(timeoutMs = 30_000): Promise<boolean> {
-  if (await hasDropHostAccess()) return true;
-  try {
-    const request = chrome.permissions.request({ origins: [...DROP_HOST_ORIGINS] });
-    if (timeoutMs <= 0) return await request;
-    return await Promise.race([
-      request,
-      new Promise<boolean>((resolve) => {
-        globalThis.setTimeout(() => resolve(false), timeoutMs);
-      }),
-    ]);
-  } catch {
-    return false;
-  }
-}
-
-export async function revokeDropHostAccess(): Promise<void> {
-  try {
-    await chrome.permissions.remove({ origins: [...DROP_HOST_ORIGINS] });
-  } catch {
-    // Permission may already be gone.
-  }
-}
-
 let syncQueue: Promise<void> = Promise.resolve();
 
 /**

@@ -311,3 +311,33 @@ release/folio-desk-0.2.0.zip (+ .sha256)
 
 ### 文档
 - 新增 `docs/16-v0.3.1-drop-settings-and-zones.md`；更新 README、docs/01、02、03、04、06。
+
+## 2026-12-31 夜 v0.4.0（静态网页权限 + 原文件夹新标签 + 阅读模式 + PPT/图片/Explorer）
+
+### 用户反馈
+- 保存设置仍卡住且浏览器无确认按钮；文件夹拖入浏览器仍旧默认方式。
+- 打开文件夹希望默认可改、不复制；Explorer 只列名称；不要预读全部文件；大目录可打开；关闭浏览器/文件标签应询问未保存修改。
+- PPT 页面太小无法调、图片不显示；图片查看建议放大缩小（Ctrl+滚轮）；CSV/JSON 等阅读模式；打开文件时拖入文件夹没有三栏选项。
+
+### 根因/取舍
+- v0.3.1 仍靠 `chrome.permissions.request` 的可选 host 权限；真实 Edge 中该原生提示不稳定出现，导致全局脚本从未注册；改为静态 `host_permissions`（含 loopback），彻底移除权限请求/授权按钮/超时/撤销逻辑；Edge 仅在安装/重载时显示网站权限警告。动态脚本仍由设置开关控制，默认关。
+- Explorer 加载时对每个文件 `getFile()` 是卡大目录主因；改为只列名称/类型，不预取；移除两列和大小/修改日期排序。
+- 全局网页拖放跨来源无法传 FileSystemHandle，副本不变；插件内拖入单个文件夹到新标签可直接用原 handle 打开 `local` 工作区（新 tab 需新 query boot 分支读取最近记录并检查已授权权限）。
+
+### 实施
+- 权限：manifest `permissions:[storage,scripting]`，`host_permissions:[127.0.0.1, http/*, https/*]`、删除 optional；简化 dropAccess/App.saveSettings/SettingsDialog/background。`syncDropScripts` 保留注册/注销+注入；未改 content script 协议。
+- 拖放：三栏条件 `workspace` 即可（文件打开布局也显示）；newTab 单文件夹走原生读写授权 + saveWorkspaceRecord + `app.html?openWorkspace=`；App boot 新增 `openWorkspaceId` 分支（权限要求 granted、touch、adopt local）；文件/多项目仍 OPFS 副本。newTab 描述更新。
+- Explorer：Row 只留 entry；effect 只 listDirectory；SortKey/名称类型两列；grid meta 类型；移除 formatModified/size 用法。
+- data：fileKinds 加 `data`/DATA_EXTENSIONS（CSV/TSV/JSON/JSONC/JSON5/NDJSON/JSONL/YAML/YML/TOML/INI/CFG/CONF/PROPERTIES/ENV/XML/XSD/XSL/PLIST），defaultMode read、canToggle data；App textKinds/modeLabels；ViewerHost case data；DataViewer + dataPreview.parseDelimitedPreview（500行×80列）+ CSS；tests dataPreview/fileKinds；E2E data-reader。
+- PPT：pptxOps 解析 slide rels/图片（PptxPicture, 常见 MIME，不支持占位，data URL），SlideCanvas 渲染图片；Viewer 加 25–400% zoom 状态/滑块/按钮/适应宽度、非 passive wheel；CSS 移除 900px max-width；演示 PPTX 通过 python-pptx 添加第 4 页图片示例；E2E 断言图片 naturalWidth/缩放。
+- 图片：ImageViewer 原生非 passive wheel（Ctrl/Meta 才缩放），扩展 APNG/JFIF/JPE/PJP；E2E Ctrl+wheel 适应→112%。
+- 测试：更新 E2E html 权限断言、Explorer 两列、浏览器拖放改生产 dist；新增 data-reader、unsaved-close、editor 布局三栏；`产品介绍.pptx` 4 页。版本 0.4.0。
+
+### 验证
+- Vitest **63 passed / 8 files**；Rust 8 passed 未改；Playwright full E2E **13 passed（约 1.6 分钟）**。
+- 有头可见 Edge 真人式（真实鼠标/键盘/滚轮）：保存设置 73ms；普通网页拖入文件夹成功导入新标签；JSON/CSV/YAML 阅读；PPT 第 4 页图片 naturalWidth=1280、Ctrl+wheel 100→110%、按钮放大宽度增加；图片 Ctrl+wheel 适应→112%；打开文件时显示三栏。截图 `docs/screenshots/v040-*.png`（7 张）。
+- CUA：在独立 Edge 原生“保存更改”提示上 UIA invoke；新标签打开 `verify-newtab-original-folder` 的 local 工作区；CUA 双击 `原始文件.txt`、输入 `CUA-REAL-WRITE-CHECK`、Ctrl+S；磁盘原文件确认写入两行。证明原文件夹直接可改。
+- 说明：浏览器整标签关闭的 beforeunload 对话框无法自定义文案；E2E 验证 dialog 类型为 beforeunload 并且 dismiss 后页面仍在。真实原生权限框不由无头点击，用 CUA 验证。
+
+### 文档
+- 新增 docs/17-v0.4.0-drop-static-permissions-readers.md；更新 README、docs/01、02、03、04、06；发布包 release/folio-desk-0.4.0.zip（旧 0.3.1 包删除）。

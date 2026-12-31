@@ -9,6 +9,7 @@ export type FileKind =
   | 'audio'
   | 'pdf'
   | 'notebook'
+  | 'data'
   | 'text'
   | 'docx'
   | 'xlsx'
@@ -18,9 +19,15 @@ export type FileKind =
 export type ViewMode = 'read' | 'edit';
 
 export const MARKDOWN_EXTENSIONS = new Set(['md', 'markdown', 'mdown', 'mkd', 'mkdn']);
-export const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'ico', 'avif']);
+export const IMAGE_EXTENSIONS = new Set(['png', 'apng', 'jpg', 'jpeg', 'jfif', 'jpe', 'pjp', 'gif', 'webp', 'bmp', 'ico', 'avif']);
 export const VIDEO_EXTENSIONS = new Set(['mp4', 'm4v', 'webm', 'ogv', 'mov', 'mkv', 'avi', 'wmv', 'flv', 'mpg', 'mpeg']);
 export const AUDIO_EXTENSIONS = new Set(['mp3', 'wav', 'ogg', 'oga', 'm4a', 'aac', 'flac', 'opus']);
+/** Structured data/config text gets a read-only reader first; source editing stays one click away. */
+export const DATA_EXTENSIONS = new Set([
+  'csv', 'tsv', 'json', 'jsonc', 'json5', 'ndjson', 'jsonl',
+  'yaml', 'yml', 'toml', 'ini', 'cfg', 'conf', 'properties', 'env',
+  'xml', 'xsd', 'xsl', 'plist',
+]);
 
 export const TEXT_EXTENSIONS = new Set([
   'txt', 'text', 'log', 'csv', 'tsv', 'md', 'markdown', 'mdown', 'mkd', 'mkdn', 'ipynb',
@@ -55,6 +62,7 @@ export function classifyFile(name: string): FileKind {
   if (ext === 'pptx') return 'pptx';
   if (ext === 'pdf') return 'pdf';
   if (ext === 'ipynb') return 'notebook';
+  if (DATA_EXTENSIONS.has(ext)) return 'data';
   if (VIDEO_EXTENSIONS.has(ext)) return 'video';
   if (AUDIO_EXTENSIONS.has(ext)) return 'audio';
   if (TEXT_EXTENSIONS.has(ext)) return 'text';
@@ -66,7 +74,7 @@ export function defaultMode(kind: FileKind): ViewMode {
 }
 
 export function canToggleMode(kind: FileKind): boolean {
-  return ['markdown', 'html', 'svg', 'notebook', 'docx', 'xlsx', 'pptx'].includes(kind);
+  return ['markdown', 'html', 'svg', 'notebook', 'data', 'docx', 'xlsx', 'pptx'].includes(kind);
 }
 
 export function isMarkdownOrHtmlOrSvg(kind: FileKind): boolean {
@@ -115,6 +123,7 @@ export function describeKind(kind: FileKind): string {
     audio: '音频',
     pdf: 'PDF 文档',
     notebook: 'Jupyter Notebook',
+    data: '数据 / 配置',
     text: '文本 / 代码',
     docx: 'Word 文档',
     xlsx: 'Excel 工作簿',

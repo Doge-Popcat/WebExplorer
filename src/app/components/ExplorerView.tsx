@@ -24,19 +24,17 @@ import {
   X,
 } from 'lucide-react';
 import { classifyFile, describeKind } from '../lib/fileKinds';
-import { basename, dirname, formatBytes, normalizePath } from '../lib/path';
+import { basename, dirname, normalizePath } from '../lib/path';
 import type { WorkspaceState } from '../types';
 import { getDirectoryAt, listDirectory, type TreeEntry } from '../workspace/fs';
 import FileKindIcon from './FileKindIcon';
 
-type SortKey = 'name' | 'modified' | 'type' | 'size';
+type SortKey = 'name' | 'type';
 type SortDir = 'asc' | 'desc';
 type ViewMode = 'details' | 'grid';
 
 interface Row {
   entry: TreeEntry;
-  size: number | null;
-  modified: number | null;
 }
 
 interface Props {
@@ -67,25 +65,12 @@ function compareRows(a: Row, b: Row, key: SortKey, dir: SortDir): number {
   if (aDir !== bDir) return aDir ? -1 : 1;
   let result = 0;
   if (key === 'name') result = a.entry.name.localeCompare(b.entry.name, 'zh-CN', { numeric: true, sensitivity: 'base' });
-  else if (key === 'modified') result = (a.modified ?? 0) - (b.modified ?? 0);
-  else if (key === 'size') result = (a.size ?? -1) - (b.size ?? -1);
   else {
     const aType = aDir ? '文件夹' : describeKind(classifyFile(a.entry.name));
     const bType = bDir ? '文件夹' : describeKind(classifyFile(b.entry.name));
     result = aType.localeCompare(bType, 'zh-CN') || a.entry.name.localeCompare(b.entry.name, 'zh-CN', { numeric: true });
   }
   return dir === 'asc' ? result : -result;
-}
-
-function formatModified(timestamp: number | null): string {
-  if (!timestamp) return '—';
-  try {
-    return new Intl.DateTimeFormat('zh-CN', {
-      year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
-    }).format(new Date(timestamp));
-  } catch {
-    return '—';
-  }
 }
 
 /**
@@ -143,17 +128,9 @@ export default function ExplorerView({
         const entries = (await listDirectory(directory, currentDir)).filter(
           (entry) => entry.name !== '.folio-demo-version',
         );
-        const enriched = await Promise.all(
-          entries.map(async (entry): Promise<Row> => {
-            if (entry.kind !== 'file') return { entry, size: null, modified: null };
-            try {
-              const file = await (entry.handle as FileSystemFileHandle).getFile();
-              return { entry, size: file.size, modified: file.lastModified };
-            } catch {
-              return { entry, size: null, modified: null };
-            }
-          }),
-        );
+        // Listing intentionally reads directory entries only. File metadata and
+        // bytes are fetched later by openFile when a row is actually opened.
+        const enriched: Row[] = entries.map((entry) => ({ entry }));
         if (cancelled) return;
         setRows(enriched);
         setSelection((current) => new Set(Array.from(current).filter((path) => enriched.some((row) => row.entry.path === path))));
@@ -255,7 +232,7 @@ export default function ExplorerView({
     if (key === sortKey) setSortDir((current) => (current === 'asc' ? 'desc' : 'asc'));
     else {
       setSortKey(key);
-      setSortDir(key === 'modified' ? 'desc' : 'asc');
+      setSortDir('asc');
     }
   }
 
@@ -388,9 +365,7 @@ export default function ExplorerView({
             onChange={(event) => { setSortKey(event.target.value as SortKey); setSortDir('asc'); }}
           >
             <option value="name">按名称</option>
-            <option value="modified">按修改日期</option>
             <option value="type">按类型</option>
-            <option value="size">按大小</option>
           </select>
         )}
       </div>
@@ -417,9 +392,7 @@ export default function ExplorerView({
             <thead>
               <tr>
                 <th aria-sort={sortKey === 'name' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>{sortButton('名称', 'name')}</th>
-                <th aria-sort={sortKey === 'modified' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>{sortButton('修改日期', 'modified')}</th>
                 <th aria-sort={sortKey === 'type' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>{sortButton('类型', 'type')}</th>
-                <th aria-sort={sortKey === 'size' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>{sortButton('大小', 'size')}</th>
               </tr>
             </thead>
             <tbody>
@@ -448,9 +421,7 @@ export default function ExplorerView({
                       {directory ? <Folder size={18} className="kind-folder" /> : <FileKindIcon name={row.entry.name} size={18} />}
                       <span title={row.entry.name}>{row.entry.name}</span>
                     </td>
-                    <td>{formatModified(row.modified)}</td>
                     <td>{directory ? '文件夹' : describeKind(classifyFile(row.entry.name))}</td>
-                    <td className="explorer-size-cell">{row.size !== null ? formatBytes(row.size) : '—'}</td>
                   </tr>
                 );
               })}
@@ -489,7 +460,7 @@ export default function ExplorerView({
                     {directory ? <Folder size={52} className="kind-folder" strokeWidth={1.5} /> : <FileKindIcon name={row.entry.name} size={52} />}
                   </span>
                   <span className="explorer-tile-name" title={row.entry.name}>{row.entry.name}</span>
-                  <span className="explorer-tile-meta">{directory ? '文件夹' : (row.size !== null ? formatBytes(row.size) : describeKind(classifyFile(row.entry.name)))}</span>
+                  <span className="explorer-tile-meta">{directory ? '文件夹' : describeKind(classifyFile(row.entry.name))}</span>
                 </div>
               );
             })}

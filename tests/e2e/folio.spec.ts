@@ -241,7 +241,13 @@ test('image and video viewers plus Office round-trips', async () => {
     await expect(page.locator('.image-content')).toBeVisible();
     await expect(page.locator('.image-content')).toHaveJSProperty('complete', true);
     expect(await page.locator('.image-content').evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBe(1280);
-    await page.locator('.image-viewer .icon-btn[title="放大"]').click();
+    await page.locator('.image-viewer .icon-btn[title^="放大"]').click();
+    await expect(page.locator('.zoom-readout')).not.toHaveText('适应');
+    await page.locator('.toolbar-chip', { hasText: '适应窗口' }).click();
+    await expect(page.locator('.zoom-readout')).toHaveText('适应');
+    await page.locator('.image-stage').evaluate((element) => {
+      element.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, ctrlKey: true, bubbles: true, cancelable: true }));
+    });
     await expect(page.locator('.zoom-readout')).not.toHaveText('适应');
     await page.locator('.toolbar-chip', { hasText: '适应窗口' }).click();
     await expect(page.locator('.zoom-readout')).toHaveText('适应');
@@ -312,7 +318,28 @@ test('image and video viewers plus Office round-trips', async () => {
     // PPTX: approximate preview → edit a text node → save → reopen and verify.
     await openTreeFile(page, '产品介绍.pptx');
     await expect(page.locator('.pptx-canvas')).toBeVisible({ timeout: 30_000 });
-    await expect(page.locator('.pptx-thumb')).toHaveCount(3);
+    await expect(page.locator('.pptx-thumb')).toHaveCount(4);
+    await expect(page.locator('.pptx-stage')).toContainText('Folio Desk');
+    const stageBefore = await page.locator('.pptx-stage').boundingBox();
+    await page.locator('.pptx-zoom-controls .icon-btn[title="放大幻灯片"]').click();
+    await expect(page.locator('.pptx-zoom-readout')).toHaveText('110%');
+    const stageAfter = await page.locator('.pptx-stage').boundingBox();
+    expect(stageAfter!.width).toBeGreaterThan(stageBefore!.width);
+    await page.locator('.pptx-zoom-controls .toolbar-chip', { hasText: '适应宽度' }).click();
+    await expect(page.locator('.pptx-zoom-readout')).toHaveText('100%');
+    // The fourth slide carries a real PNG relationship; it must decode and render.
+    await page.locator('.pptx-thumb').nth(3).click();
+    await expect(page.locator('.pptx-picture img')).toBeVisible();
+    await expect.poll(async () =>
+      page.locator('.pptx-picture img').evaluate((img) => (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth > 0),
+    ).toBe(true);
+    // Ctrl + wheel on the slide stage changes zoom too.
+    await page.locator('.pptx-stage-wrap').evaluate((element) => {
+      element.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, ctrlKey: true, bubbles: true, cancelable: true }));
+    });
+    await expect(page.locator('.pptx-zoom-readout')).not.toHaveText('100%');
+    await page.locator('.pptx-zoom-controls .toolbar-chip', { hasText: '适应宽度' }).click();
+    await page.locator('.pptx-thumb').first().click();
     await expect(page.locator('.pptx-stage')).toContainText('Folio Desk');
     await page.locator('.segmented button', { hasText: '编辑' }).click();
     await expect(page.locator('.pptx-edit-panel')).toBeVisible();
@@ -334,11 +361,12 @@ test('image and video viewers plus Office round-trips', async () => {
       }),
     ) as { permissions: string[]; host_permissions?: string[]; optional_host_permissions?: string[] };
     expect(manifest.permissions).toEqual(['storage', 'scripting']);
-    // Companion HTTP stays narrowly scoped. The only web host access is the
-    // opt-in optional permission for browser-wide drop import; it is not
-    // granted during installation.
-    expect(manifest.host_permissions).toEqual(['http://127.0.0.1/*']);
-    expect(manifest.optional_host_permissions).toEqual(['http://*/*', 'https://*/*']);
+    // Companion HTTP stays narrowly scoped. v0.4.0 declares http/https host
+    // access statically (announced by Edge at install/reload) so saving the
+    // browser-drop setting can never hang on an optional-permission prompt.
+    // The content script itself is still only registered after opt-in.
+    expect(manifest.host_permissions).toEqual(['http://127.0.0.1/*', 'http://*/*', 'https://*/*']);
+    expect(manifest.optional_host_permissions).toBeUndefined();
     expect(errors).toEqual([]);
   } finally {
     await context.close();

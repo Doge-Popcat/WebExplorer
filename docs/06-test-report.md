@@ -418,3 +418,34 @@ ${{A}_{i}}\bigcap {{A}_{j}}=\varnothing, i\ne j ,\underset{i=1}{\overset{n}{\mat
 
 - 扩展版本 **0.3.1**（package/lock/manifest）；Companion 0.2.1 未改；旧 0.3.0 zip 及 sha 删除。
 - 新发布包 `release/folio-desk-0.3.1.zip`（6.35 MB，6,658,935 bytes），SHA-256 `21bb0811cdfb3bb471ccca980f7f89e8d5543c5833860ea7e7d86bc2a2ceb4d5`；`release/folio-desk-0.3.1.zip.sha256` 一致。
+
+## 16. v0.4.0 静态网页权限 + 原文件夹新标签 + 数据阅读 + PPT/图片/Explorer（2026-12-31，第十一版）
+
+### 16.1 修复/功能
+
+- **保存设置卡住/无确认按钮**：彻底移除 optional host 权限与 `chrome.permissions.request` 路径；manifest 改静态 `host_permissions`（loopback + http/https）。Edge 仅在安装/重新加载时提示网站访问范围。设置默认关闭，开启保存后才注册 `drop-main.js`；关闭注销。有头 Edge 保存设置 73ms，无权限窗口；普通网页拖入文件夹成功导入新标签（不再走浏览器默认）。
+- **三区域在打开文件时也显示**：`workspace` 存在即渲染；不再限于全屏 Explorer。单个文件夹拖到“打开新标签页”经原生“保存更改”授权后，新标签打开原文件夹 `local` 工作区（`?openWorkspace=`），不是副本。
+- **Explorer 轻量列表**：移除每个文件的 `getFile()` 预取；只显示名称/类型两列，去掉大小/修改日期和对应排序；打开时才读文件。大目录不再被逐文件元数据访问卡住。
+- **数据阅读模式**：新增 data kind/DataViewer；CSV/TSV 表格（引号/转义/换行，前 500 行×80 列）、JSON 格式化、YAML/TOML/INI/XML 等只读原文；源码模式编辑保存。
+- **PPTX**：默认 100% 页宽（去掉 900px 上限）；缩放 25–400%（按钮/滑块/适应宽度/Ctrl+滚轮）；解析 slide rels 渲染 PNG/JPEG/GIF/WebP/BMP/ICO/AVIF/SVG 图片，EMF/WMF/TIFF 占位；演示 PPTX 增加第 4 页图片示例。
+- **图片**：`.image-stage` 非 passive `wheel` 监听实现 Ctrl/Meta+滚轮缩放；扩展 APNG/JFIF/JPE/PJP。
+- **未保存关闭**：文件标签三分支已有；新增 browser beforeunload 测试（Playwright dialog 类型 beforeunload，dismiss 后页面仍在）。
+
+### 16.2 自动化结果
+
+- Vitest **63 passed / 8 files**（fileKinds 20、dataPreview 3 等）；Rust 8 passed 未改。
+- Playwright **13 passed（约 1.6 分钟）**，Edge 159，17322 测试 Companion：
+  `app-drop-zones`2（三区动作 + 编辑器布局三区）、`browser-drop`1（生产静态 host，文件夹/文件拖入）、`data-reader`1（JSON/CSV/YAML）、`folio`5（含图片 Ctrl+wheel、PPT 图片/缩放/4 页）、`notebook`1、`unsaved-close`1、`v2-features`2（两列轻量 Explorer、PDF）。
+  说明：`browser-drop` 不再构造测试 manifest；`app-drop-zones` 移除了“无权限保存报错”的旧用例（v0.4.0 无权限弹窗/可选权限）。`数据阅读` E2E 的证据包括 sample.json 的格式化断言、新建 CSV 表格单元与带逗号字段断言、YAML 只读源码断言、源码→保存→阅读切换。
+
+### 16.3 有头/CUA 真人式验证
+
+- **有头可见 Edge**（Playwright headed，真实鼠标/键盘/滚轮，独立临时 profile）：设置保存 73ms 且成功注册；普通网页拖入文件夹后新标签 Explorer 显示 `子目录`/`拖入浏览器.txt`；JSON 摘要“对象 · 5 个键”和格式化；CSV 表格 3 列/中文/带逗号字段；PPT 第 4 页 `.pptx-picture img` naturalWidth=1280，Ctrl+滚轮读 100%→110%、放大按钮让 stage 更宽；图片 Ctrl+滚轮 适应→112%；打开 README 时三栏投放区出现。7 张截图 `docs/screenshots/v040-{settings,web-folder-drop,json-reader,csv-reader,pptx-image-zoom,image-zoom,three-zones}.png`。
+- **CUA 桌面操作**：对独立可见 Edge 的目录拖放原生提示用 UIA Invoke “保存更改”；新标签成为 `verify-newtab-original-folder` 的 local 工作区；CUA coordinate 双击 `原始文件.txt`，点击 CodeMirror 输入 `CUA-REAL-WRITE-CHECK`，pressKey End+Ctrl/Enter/typeText，Ctrl+S；PowerShell 读取磁盘原文件确认两行内容包含该标记。证明原文件夹新标签为直接可改，不是副本。测试结束后已关闭独立 Edge，未关闭用户 Edge/Companion。
+- 注意：真实 Edge 的目录读写权限原生气泡无法由无头自动化点击（headless 会 pending）；故自动化只覆盖文件新标签副本；目录原文件夹流程由 CUA 真实验证。浏览器整标签关闭的 beforeunload 文案/按钮不可自定义，保留原生对话框。
+
+### 16.4 交付
+
+- 扩展版本 **0.4.0**（package/lock/manifest）；Companion 0.2.1 未改；旧 0.3.1 zip/sha 删除。
+- 新发布包 `release/folio-desk-0.4.0.zip`（6.42 MB，6,734,942 bytes），SHA-256 `f5a2ad3a3cd660a21e7185297642800040014b81621961b96f7044802b4faeb2`；`release/folio-desk-0.4.0.zip.sha256` 一致。
+- 演示 `产品介绍.pptx` 由 python-pptx 添加第 4 张图片示例（私有测试脚本，未引入运行依赖），旧 3 页内容保留。

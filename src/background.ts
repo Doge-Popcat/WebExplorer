@@ -94,10 +94,6 @@ chrome.runtime.onStartup.addListener(() => {
   void reconcileDropScripts(true);
 });
 
-chrome.permissions.onRemoved.addListener(() => {
-  void reconcileDropScripts(false);
-});
-
 chrome.action.onClicked.addListener(() => {
   void openDesk();
 });

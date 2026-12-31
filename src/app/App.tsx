@@ -32,7 +32,7 @@ import {
   saveSettings,
   type Settings,
 } from '../shared/settings';
-import { hasDropHostAccess, revokeDropHostAccess, syncDropScripts } from '../shared/dropAccess';
+import { syncDropScripts } from '../shared/dropAccess';
 import {
   consumePendingDropImport,
   pendingDropImportKey,
@@ -134,6 +134,7 @@ async function entriesFor(workspace: WorkspaceState, path: string): Promise<Tree
 function modeLabels(kind: OpenTab['kind']): { read: string; edit: string } {
   if (kind === 'svg') return { read: '图像', edit: '源码' };
   if (kind === 'notebook') return { read: 'Notebook', edit: 'JSON 源码' };
+  if (kind === 'data') return { read: '阅读', edit: '源码' };
   return { read: '阅读', edit: '编辑' };
 }
 
@@ -325,7 +326,9 @@ export default function App() {
 
         // A browser-wide drop opens drop-receiver.html, which hands off one
         // one-shot OPFS import here. It must win over last-workspace restore.
-        const pendingImportId = new URLSearchParams(window.location.search).get('dropImport');
+        const query = new URLSearchParams(window.location.search);
+        const pendingImportId = query.get('dropImport');
+        const openWorkspaceId = query.get('openWorkspace');
         if (pendingImportId) {
           try {
             const pending = await consumePendingDropImport(pendingImportId);
@@ -362,6 +365,28 @@ export default function App() {
             }
           } catch (reason) {
             if (!cancelled) notify(describeFsError(reason), 'error');
+          }
+        }
+
+        if (openWorkspaceId) {
+          const record = records.find((item) => item.id === openWorkspaceId);
+          if (record) {
+            try {
+              window.history.replaceState(null, '', window.location.pathname);
+              const permission = await queryWorkspacePermission(record.handle);
+              if (permission !== 'granted') {
+                if (!cancelled) {
+                  notify('新标签页没有获得该文件夹的读写权限。请回到原标签页重新拖入，或在系统选择框中重新选择文件夹。', 'error');
+                }
+                return;
+              }
+              await touchWorkspaceRecord(record.id);
+              await adoptWorkspace({ id: record.id, name: record.name, kind: 'local', handle: record.handle });
+              if (!cancelled) notify(`已在新标签页打开原文件夹：${record.name}（可直接修改）`, 'success');
+              return;
+            } catch (reason) {
+              if (!cancelled) notify(describeFsError(reason), 'error');
+            }
           }
         }
 
@@ -678,7 +703,7 @@ export default function App() {
       let text: string | undefined;
       let bytes: ArrayBuffer | undefined;
       let unavailableReason: string | undefined;
-      const textKinds = ['text', 'markdown', 'html', 'svg', 'notebook'];
+      const textKinds = ['text', 'data', 'markdown', 'html', 'svg', 'notebook'];
       if (textKinds.includes(kind)) {
         if (file.size > MAX_TEXT_BYTES) {
           kind = 'unsupported';
@@ -1249,6 +1274,25 @@ export default function App() {
     setBusy('正在准备新标签页拖放副本…');
     let id: string | null = null;
     try {
+      if (handles.length === 1 && handles[0].kind === 'directory') {
+        const directory = handles[0] as FileSystemDirectoryHandle;
+        setBusy(`正在授权并打开原文件夹“${directory.name}”…`);
+        let permission = await queryWorkspacePermission(directory);
+        if (permission !== 'granted') {
+          const granted = await requestWorkspacePermission(directory);
+          if (!granted) {
+            notify('浏览器没有授予该文件夹的读写权限，无法作为可编辑工作区打开。可改用“覆盖工作区”或系统选择框重新授权。', 'error');
+            return;
+          }
+        }
+        const record = await saveWorkspaceRecord(directory);
+        await chrome.tabs.create({
+          url: `${chrome.runtime.getURL('app.html')}?openWorkspace=${encodeURIComponent(record.id)}`,
+          active: true,
+        });
+        notify(`已在新标签页打开原文件夹：${record.name}（可直接修改）`, 'success');
+        return;
+      }
       const collected = await collectDropFromHandles(handles);
       const incoming = validateDropImportPayload(collected.files, collected.directories);
       id = crypto.randomUUID();
@@ -1375,18 +1419,12 @@ export default function App() {
   };
 
   async function saveSettingsFromDialog(next: Settings): Promise<Settings> {
-    if (next.browserFileDrop && !(await hasDropHostAccess())) {
-      throw new Error(
-        '尚未授予“访问 http/https 网站”的权限。请先点击设置中的“授权访问网站…”按钮，在浏览器权限提示中点击“允许”，然后再点击“保存设置”。',
-      );
-    }
     const saved = await saveSettings(next);
     setSettings(saved);
     const active = await syncDropScripts(saved.browserFileDrop, saved.browserFileDrop);
     if (saved.browserFileDrop && !active) {
       throw new Error('内容脚本未注册；请检查网站访问权限后再次保存设置');
     }
-    if (!saved.browserFileDrop) await revokeDropHostAccess();
     notify('设置已保存并立即生效', 'success');
     return saved;
   }
@@ -1628,8 +1666,8 @@ export default function App() {
       </footer>
 
       {dragOver && (
-        <div className={`drop-overlay ${workspace && showExplorer ? 'has-zones' : ''}`}>
-          {workspace && showExplorer ? (
+        <div className={`drop-overlay ${workspace ? 'has-zones' : ''}`}>
+          {workspace ? (
             <div className="drop-zone-grid">
               <div
                 data-drop-zone="replace"
@@ -1648,8 +1686,8 @@ export default function App() {
                 <span className="drop-zone-icon"><FolderPlus size={30} /></span>
                 <span className="drop-zone-kicker">New tab</span>
                 <strong>打开新标签页</strong>
-                <span className="drop-zone-desc">拖入文件或文件夹：复制为 OPFS 副本，在新的 Folio Desk 标签页打开</span>
-                <span className="drop-zone-note">副本 · 不会修改原文件</span>
+                <span className="drop-zone-desc">拖入文件夹：在新标签页打开原文件夹（可修改）；拖入文件：复制为 OPFS 副本打开</span>
+                <span className="drop-zone-note">原文件夹直接编辑 · 文件为副本</span>
               </div>
               <div
                 data-drop-zone="import"

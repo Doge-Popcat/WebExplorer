@@ -8,7 +8,8 @@ interface Props {
 }
 
 const MIME: Record<string, string> = {
-  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif',
+  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', jfif: 'image/jpeg', jpe: 'image/jpeg', pjp: 'image/jpeg',
+  apng: 'image/apng', gif: 'image/gif',
   webp: 'image/webp', bmp: 'image/bmp', ico: 'image/x-icon',
   avif: 'image/avif', svg: 'image/svg+xml',
 };
@@ -26,6 +27,7 @@ export default function ImageViewer({ tab }: Props) {
   const [dimensions, setDimensions] = useState<{ width: number; height: number } | null>(null);
   const [loadError, setLoadError] = useState('');
   const urlRef = useRef('');
+  const stageRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -77,13 +79,27 @@ export default function ImageViewer({ tab }: Props) {
     setScale((current) => clamp(current * factor, 0.05, 32));
   }
 
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    function onWheel(event: WheelEvent): void {
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      zoomBy(event.deltaY < 0 ? 1.12 : 1 / 1.12);
+    }
+    // Non-passive native listener so Ctrl+wheel zooms the image without also
+    // zooming the whole browser page.
+    stage.addEventListener('wheel', onWheel, { passive: false });
+    return () => stage.removeEventListener('wheel', onWheel);
+  }, []);
+
   return (
     <div className="image-viewer">
       <div className="viewer-subtoolbar">
         <div className="tool-group">
-          <button className="icon-btn" title="缩小" onClick={() => zoomBy(1 / 1.2)}><ZoomOut size={17} /></button>
+          <button className="icon-btn" title="缩小（Ctrl + 滚轮）" onClick={() => zoomBy(1 / 1.2)}><ZoomOut size={17} /></button>
           <span className="zoom-readout">{zoomLabel}</span>
-          <button className="icon-btn" title="放大" onClick={() => zoomBy(1.2)}><ZoomIn size={17} /></button>
+          <button className="icon-btn" title="放大（Ctrl + 滚轮）" onClick={() => zoomBy(1.2)}><ZoomIn size={17} /></button>
         </div>
         <div className="tool-group">
           <button className={`toolbar-chip ${fit ? 'is-active' : ''}`} onClick={() => setFit(true)}><Maximize2 size={15} /> 适应窗口</button>
@@ -102,11 +118,7 @@ export default function ImageViewer({ tab }: Props) {
       </div>
       <div
         className={`image-stage ${checker ? 'checker' : ''}`}
-        onWheel={(event) => {
-          if (!event.ctrlKey) return;
-          event.preventDefault();
-          zoomBy(event.deltaY < 0 ? 1.12 : 1 / 1.12);
-        }}
+        ref={stageRef}
       >
         {loadError && (
           <div className="viewer-error-box"><strong>图片无法打开</strong><p>{loadError}</p></div>

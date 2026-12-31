@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { ChevronLeft, ChevronRight, Info, RotateCcw } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Info, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
 import type { OfficeDraft, OpenTab } from '../types';
 import type { ViewMode } from '../lib/fileKinds';
-import { loadPptxModel, pptxEditKey, type PptxModel, type PptxShape, type PptxSlide } from '../office/pptxOps';
+import { loadPptxModel, pptxEditKey, type PptxPicture, type PptxModel, type PptxShape, type PptxSlide } from '../office/pptxOps';
 
 interface Props {
   tab: OpenTab;
@@ -10,14 +10,17 @@ interface Props {
   onDraftChange: (draft: OfficeDraft, dirty: boolean) => void;
 }
 
-function shapePosition(shape: PptxShape, model: PptxModel) {
+function boxPosition(box: { left: number; top: number; width: number; height: number }, model: PptxModel): CSSProperties {
   return {
-    left: `${(shape.left / model.widthEmu) * 100}%`,
-    top: `${(shape.top / model.heightEmu) * 100}%`,
-    width: `${(shape.width / model.widthEmu) * 100}%`,
-    height: `${(shape.height / model.heightEmu) * 100}%`,
-    backgroundColor: shape.fill,
-  } as CSSProperties;
+    left: `${(box.left / model.widthEmu) * 100}%`,
+    top: `${(box.top / model.heightEmu) * 100}%`,
+    width: `${(box.width / model.widthEmu) * 100}%`,
+    height: `${(box.height / model.heightEmu) * 100}%`,
+  };
+}
+
+function shapePosition(shape: PptxShape, model: PptxModel): CSSProperties {
+  return { ...boxPosition(shape, model), backgroundColor: shape.fill };
 }
 
 function SlideCanvas({
@@ -36,6 +39,18 @@ function SlideCanvas({
       style={{ background: slide.background, aspectRatio: `${model.widthEmu} / ${model.heightEmu}` }}
       aria-label={`幻灯片 ${slide.index + 1} 近似预览`}
     >
+      {slide.pictures.map((picture: PptxPicture, pictureIndex: number) => (
+        <div
+          key={`picture-${pictureIndex}`}
+          className="pptx-picture"
+          style={boxPosition(picture, model)}
+          title={picture.name}
+        >
+          {picture.src
+            ? <img src={picture.src} alt={picture.name} draggable={false} />
+            : <div className="pptx-picture-unsupported">格式无法在当前浏览器预览：{picture.name}</div>}
+        </div>
+      ))}
       {slide.shapes.map((shape, shapeIndex) => (
         <div
           key={shapeIndex}
@@ -70,9 +85,9 @@ function SlideCanvas({
 }
 
 /**
- * Basic PPTX viewer/editor. Text and solid backgrounds are approximated on a
- * DOM canvas; complex OOXML objects (charts, animations, SmartArt, images) are
- * left untouched in the saved package but are not rendered here.
+ * Basic PPTX viewer/editor. Text, solid backgrounds and slide-relationship
+ * pictures are approximated on a DOM canvas; charts, animations and SmartArt
+ * are left untouched in the saved package but are not rendered here.
  */
 export default function PptxViewer({ tab, mode, onDraftChange }: Props) {
   const editsRef = useRef<Record<string, string>>({});
@@ -80,6 +95,8 @@ export default function PptxViewer({ tab, mode, onDraftChange }: Props) {
   const [active, setActive] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [zoom, setZoom] = useState(100);
+  const stageWrapRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -105,6 +122,19 @@ export default function PptxViewer({ tab, mode, onDraftChange }: Props) {
       cancelled = true;
     };
   }, [tab.id, tab.bytes]);
+
+  useEffect(() => {
+    const element = stageWrapRef.current;
+    if (!element) return;
+    function onWheel(event: WheelEvent): void {
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      const factor = event.deltaY < 0 ? 1.1 : 1 / 1.1;
+      setZoom((current) => Math.min(400, Math.max(25, Math.round(current * factor))));
+    }
+    element.addEventListener('wheel', onWheel, { passive: false });
+    return () => element.removeEventListener('wheel', onWheel);
+  }, [loading, error, model]);
 
   if (error) {
     return (
@@ -148,7 +178,7 @@ export default function PptxViewer({ tab, mode, onDraftChange }: Props) {
       <div className="office-banner office-banner-warning">
         <Info size={15} />
         <span>
-          近似版式预览：仅重建纯色背景与文本框，图片、图表、动画、SmartArt、母版主题效果不会完整显示。
+          近似版式预览：重建纯色背景、文本框和常见幻灯片图片（PNG/JPEG/GIF/WebP/BMP/SVG/AVIF；EMF/WMF 等显示占位）。图表、动画、SmartArt、母版主题效果不会完整显示。
           {mode === 'edit'
             ? ' 编辑下方文本框后，只修改对应的 OOXML 文本节点，其他部件原样保留；保存前请备份原件。'
             : ' 切换到“编辑”可修改文字。'}
@@ -170,28 +200,45 @@ export default function PptxViewer({ tab, mode, onDraftChange }: Props) {
             </button>
           ))}
         </aside>
-        <section className="pptx-stage-wrap">
-          <div className="pptx-stage">
+        <section className="pptx-stage-wrap" ref={stageWrapRef}>
+          <div className="pptx-stage" style={{ width: `${zoom}%` }}>
             <SlideCanvas slide={slide} model={model} edits={editsRef.current} />
           </div>
           <div className="pptx-nav">
-            <button
-              className="icon-btn"
-              title="上一张"
-              disabled={active === 0}
-              onClick={() => setActive((value) => Math.max(0, value - 1))}
-            >
-              <ChevronLeft size={17} />
-            </button>
-            <span>{active + 1} / {model.slides.length} · {slide.title}</span>
-            <button
-              className="icon-btn"
-              title="下一张"
-              disabled={active >= model.slides.length - 1}
-              onClick={() => setActive((value) => Math.min(model.slides.length - 1, value + 1))}
-            >
-              <ChevronRight size={17} />
-            </button>
+            <div className="pptx-nav-main">
+              <button
+                className="icon-btn"
+                title="上一张"
+                disabled={active === 0}
+                onClick={() => setActive((value) => Math.max(0, value - 1))}
+              >
+                <ChevronLeft size={17} />
+              </button>
+              <span>{active + 1} / {model.slides.length} · {slide.title}</span>
+              <button
+                className="icon-btn"
+                title="下一张"
+                disabled={active >= model.slides.length - 1}
+                onClick={() => setActive((value) => Math.min(model.slides.length - 1, value + 1))}
+              >
+                <ChevronRight size={17} />
+              </button>
+            </div>
+            <div className="pptx-zoom-controls" role="group" aria-label="幻灯片缩放">
+              <button className="icon-btn" title="缩小幻灯片" onClick={() => setZoom((value) => Math.max(25, value - 10))}><ZoomOut size={16} /></button>
+              <input
+                type="range"
+                aria-label="幻灯片缩放比例"
+                min={25}
+                max={300}
+                step={5}
+                value={zoom}
+                onChange={(event) => setZoom(Number(event.target.value))}
+              />
+              <button className="icon-btn" title="放大幻灯片" onClick={() => setZoom((value) => Math.min(400, value + 10))}><ZoomIn size={16} /></button>
+              <button className={`toolbar-chip ${zoom === 100 ? 'is-active' : ''}`} title="适应可用宽度" onClick={() => setZoom(100)}>适应宽度</button>
+              <span className="pptx-zoom-readout">{zoom}%</span>
+            </div>
           </div>
           {mode === 'edit' && (
             <div className="pptx-edit-panel">

@@ -5,20 +5,23 @@ test('full-width Explorer: navigation, search, sorting, views, multi-select and 
   const desk = await launchDesk();
   const { page, context, errors } = desk;
   try {
-    await expect(page.locator('.status-version')).toHaveText('v0.3.1');
+    await expect(page.locator('.status-version')).toHaveText('v0.4.0');
     await enterDemo(page, false);
     await expect(page.locator('.sidebar')).toHaveCount(0);
     await expect(page.locator('.explorer-page')).toBeVisible();
-    await expect(page.locator('.explorer-details-table thead')).toContainText('修改日期');
+    await expect(page.locator('.explorer-details-table thead')).toContainText('名称');
     await expect(page.locator('.explorer-details-table thead')).toContainText('类型');
-    await expect(page.locator('.explorer-details-table thead')).toContainText('大小');
+    await expect(page.locator('.explorer-details-table thead th')).toHaveCount(2);
+    await expect(page.locator('.explorer-details-table thead')).not.toContainText('修改日期');
+    await expect(page.locator('.explorer-details-table thead')).not.toContainText('大小');
     await expect(page.locator('.explorer-details-table tbody tr')).toHaveCount(7);
 
-    // Sorting by size toggles aria-sort and reorders rows.
-    await page.locator('.explorer-sort-button', { hasText: '大小' }).click();
-    await expect(page.locator('.explorer-details-table th').nth(3)).toHaveAttribute('aria-sort', 'ascending');
-    await page.locator('.explorer-sort-button', { hasText: '大小' }).click();
-    await expect(page.locator('.explorer-details-table th').nth(3)).toHaveAttribute('aria-sort', 'descending');
+    // Lightweight listing exposes only name + type; sorting by type is still available.
+    await page.locator('.explorer-sort-button', { hasText: '类型' }).click();
+    await expect(page.locator('.explorer-details-table th').nth(1)).toHaveAttribute('aria-sort', 'ascending');
+    await page.locator('.explorer-sort-button', { hasText: '类型' }).click();
+    await expect(page.locator('.explorer-details-table th').nth(1)).toHaveAttribute('aria-sort', 'descending');
+    await page.locator('.explorer-sort-button', { hasText: '名称' }).click();
 
     // Enter docs through double-click; navigate/search within it.
     const docsRow = page.locator('.explorer-details-table tbody tr', { hasText: 'docs' }).first();

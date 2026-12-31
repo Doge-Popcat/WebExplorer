@@ -16,6 +16,10 @@ describe('file type routing', () => {
     ['sound.flac', 'audio'],
     ['paper.pdf', 'pdf'],
     ['analysis.ipynb', 'notebook'],
+    ['data.csv', 'data'],
+    ['settings.json', 'data'],
+    ['config.toml', 'data'],
+    ['layout.yaml', 'data'],
     ['main.rs', 'text'],
     ['report.docx', 'docx'],
     ['sheet.xlsx', 'xlsx'],
@@ -29,9 +33,11 @@ describe('file type routing', () => {
   it('decides default modes and mode toggles', () => {
     expect(defaultMode('markdown')).toBe('read');
     expect(defaultMode('text')).toBe('edit');
+    expect(defaultMode('data')).toBe('read');
     expect(canToggleMode('markdown')).toBe(true);
     expect(canToggleMode('html')).toBe(true);
     expect(canToggleMode('svg')).toBe(true);
+    expect(canToggleMode('data')).toBe(true);
     expect(canToggleMode('image')).toBe(false);
   });
 

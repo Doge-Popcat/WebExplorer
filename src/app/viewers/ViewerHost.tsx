@@ -3,6 +3,7 @@ import type { Settings } from '../../shared/settings';
 import type { OfficeDraft, OpenTab } from '../types';
 
 const TextViewer = lazy(() => import('./TextViewer'));
+const DataViewer = lazy(() => import('./DataViewer'));
 const MarkdownViewer = lazy(() => import('./MarkdownViewer'));
 const HtmlViewer = lazy(() => import('./HtmlViewer'));
 const ImageViewer = lazy(() => import('./ImageViewer'));
@@ -91,6 +92,11 @@ export default function ViewerHost({
         break;
       case 'text':
         viewer = <TextViewer tabId={tab.id} name={tab.name} value={tab.text ?? ''} settings={settings} resolvedTheme={resolvedTheme} onChange={onTextChange} />;
+        break;
+      case 'data':
+        viewer = tab.mode === 'edit'
+          ? <TextViewer tabId={tab.id} name={tab.name} value={tab.text ?? ''} settings={settings} resolvedTheme={resolvedTheme} onChange={onTextChange} />
+          : <DataViewer tab={tab} />;
         break;
       case 'pdf':
         viewer = <PdfViewer tab={tab} />;

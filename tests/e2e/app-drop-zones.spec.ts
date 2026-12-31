@@ -31,14 +31,10 @@ test('Explorer drop zones: replace workspace, open a new tab, or copy into the c
   const rootFile = path.join(PROJECT_ROOT, '.tmp', 'app-drop-zone-root.txt');
   const docsFile = path.join(PROJECT_ROOT, '.tmp', 'app-drop-zone-docs.txt');
   const newTabFile = path.join(PROJECT_ROOT, '.tmp', 'app-drop-zone-newtab.md');
-  const newTabFolder = path.join(PROJECT_ROOT, '.tmp', 'app-drop-zone-folder');
   fs.mkdirSync(path.dirname(rootFile), { recursive: true });
   fs.writeFileSync(rootFile, 'ROOT-DROP-CONTENT');
   fs.writeFileSync(docsFile, 'DOCS-DROP-CONTENT');
   fs.writeFileSync(newTabFile, '# 应用内新标签测试\n\n来自资源管理器拖放区的副本。\n');
-  fs.rmSync(newTabFolder, { recursive: true, force: true });
-  fs.mkdirSync(path.join(newTabFolder, 'nested'), { recursive: true });
-  fs.writeFileSync(path.join(newTabFolder, 'nested', 'inside.txt'), 'folder drop content');
 
   const desk = await launchDesk();
   const { page, context, errors } = desk;
@@ -114,59 +110,40 @@ test('Explorer drop zones: replace workspace, open a new tab, or copy into the c
     await expect(importedTab.locator('.topbar-pill')).toHaveText('拖放副本');
     await expect(page.locator('.explorer-breadcrumb')).toContainText('docs');
 
-    // New-tab zone also accepts a folder and preserves its structure as an OPFS copy.
-    await page.bringToFront();
-    const openedFolderTab = context.waitForEvent('page', { timeout: 15_000 });
-    await dragToExplorerZone(page, 'newTab', [newTabFolder]);
-    const importedFolderTab = await openedFolderTab;
-    await expect(importedFolderTab.locator('.explorer-page')).toBeVisible({ timeout: 30_000 });
-    await expect(importedFolderTab.locator('.explorer-page-eyebrow')).toContainText('拖放导入副本');
-    await expect(
-      importedFolderTab.locator('.explorer-details-table tbody tr').filter({ hasText: 'nested' }),
-    ).toBeVisible();
-    await importedFolderTab.locator('.explorer-details-table tbody tr').filter({ hasText: 'nested' }).dblclick();
-    await expect(
-      importedFolderTab.locator('.explorer-details-table tbody tr').filter({ hasText: 'inside.txt' }),
-    ).toBeVisible();
-
     expect(errors.filter((entry) => !entry.includes('net::ERR_') && !entry.includes('Warning:'))).toEqual([]);
   } finally {
     await context.close();
   }
 });
 
-test('saving browser drop without host permission shows guidance instead of hanging', async () => {
+test('dragging a folder while a file is open still shows the three drop choices', async () => {
+  const sourceFolder = path.join(PROJECT_ROOT, '.tmp', 'app-drop-zone-editor-view');
+  fs.rmSync(sourceFolder, { recursive: true, force: true });
+  fs.mkdirSync(sourceFolder, { recursive: true });
+  fs.writeFileSync(path.join(sourceFolder, 'inside.txt'), 'editor-view drop');
   const desk = await launchDesk();
   const { page, context, errors } = desk;
   try {
-    await page.locator('.topbar-settings').click();
-    await page.locator('.settings-nav-item', { hasText: '安全与交互' }).click();
-    const toggle = page.locator('.setting-toggle', { hasText: '在网页上拖入文件时用 Folio Desk 打开副本' });
-    await toggle.locator('.setting-label').click();
-    await expect(toggle.locator('input')).toBeChecked();
-    const authButton = page.getByRole('button', { name: '授权访问网站…' });
-    await expect(authButton).toBeVisible();
-    await expect(authButton).toBeEnabled();
-
-    await page.locator('.modal-footer .btn-primary', { hasText: '保存设置' }).click();
-    await expect(page.locator('.dialog-error')).toContainText('尚未授予“访问 http/https 网站”的权限');
-    await expect(page.locator('.modal-panel')).toHaveCount(1);
-    await expect(page.locator('.modal-footer .btn-primary')).toBeEnabled();
-    await expect(page.locator('.modal-footer .btn-primary')).toContainText('保存设置');
-
-    const sw = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker', { timeout: 10_000 }));
-    const stored = await sw.evaluate(async () => (await chrome.storage.local.get('settings')) as { settings?: { browserFileDrop?: boolean } });
-    expect(stored.settings?.browserFileDrop ?? false).toBe(false);
-    expect(
-      (await sw.evaluate(() => chrome.scripting.getRegisteredContentScripts())).some(
-        (script) => script.id === 'folio-browser-drop-main',
-      ),
-    ).toBe(false);
-
-    await page.locator('.modal-footer .btn-ghost', { hasText: '取消' }).click();
-    await expect(page.locator('.modal-panel')).toHaveCount(0);
-    expect(await sw.evaluate(() => chrome.permissions.contains({ origins: ['http://*/*', 'https://*/*'] }))).toBe(false);
-    expect(errors.filter((entry) => !entry.includes('Warning:'))).toEqual([]);
+    await enterDemo(page, true);
+    await expect(page.locator('.sidebar')).toBeVisible();
+    await expect(page.locator('.markdown-body')).toBeVisible();
+    const cdp = await context.newCDPSession(page);
+    try {
+      await cdp.send('Input.dispatchDragEvent', {
+        type: 'dragEnter',
+        x: 10,
+        y: 10,
+        data: { items: [], files: [sourceFolder], dragOperationsMask: 1 },
+      });
+      await expect(page.locator('[data-drop-zone]')).toHaveCount(3);
+      await expect(page.locator('[data-drop-zone="replace"]')).toContainText('覆盖工作区');
+      await expect(page.locator('[data-drop-zone="newTab"]')).toContainText('打开新标签页');
+      await expect(page.locator('[data-drop-zone="import"]')).toContainText('文件资源管理器');
+      await expect(page.locator('.drop-card')).toHaveCount(0);
+    } finally {
+      await cdp.detach();
+    }
+    expect(errors.filter((entry) => !entry.includes('net::ERR_'))).toEqual([]);
   } finally {
     await context.close();
   }
